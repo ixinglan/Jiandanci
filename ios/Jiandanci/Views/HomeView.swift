@@ -30,6 +30,10 @@ struct HomeView: View {
             queueSection(rn: rn, rv: rv, fresh: fresh.count, due: due.count,
                          learned: learned, bookTitle: book?.title ?? "", accent: accent)
 
+            if model.progress.cards.isEmpty {
+                howToPlay
+            }
+
             PrimaryButton(
                 total > 0 ? "开始学习" : (learned > 0 ? "自由复习" : "开始学习"),
                 subtitle: ctaSubtitle(plan: plan, total: total),
@@ -178,6 +182,38 @@ struct HomeView: View {
             .glassPanel(radius: Metrics.cardRadius, tint: Palette.ink700)
         }
         .pressable()
+    }
+
+    private var howToPlay: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            SectionTitle("第一次来？", trailing: "一局约 1 分钟")
+            step(1, "先点左边的英文卡", "点整张卡就会朗读，不用找喇叭按钮")
+            step(2, "再点右边对应的中文", "两列顺序分别打乱，位置不是线索")
+            step(3, "答对即配对，答错也不惩罚", "不扣心心、不限次数，只断连击")
+        }
+        .padding(15)
+        .glassPanel(tint: Palette.ink700)
+    }
+
+    private func step(_ index: Int, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(index)")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(Palette.inkOnAccent)
+                .frame(width: 21, height: 21)
+                .background(Circle().fill(Palette.accent))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(Typo.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.txt)
+                Text(detail)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.txt3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var streakNote: some View {

@@ -211,7 +211,8 @@ public struct ScreenScaffold<Content: View>: View {
             .padding(.horizontal, Metrics.gutter)
             .padding(.top, 8)
             .padding(.bottom, 32)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 660, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
         .background(Palette.ink900.ignoresSafeArea())

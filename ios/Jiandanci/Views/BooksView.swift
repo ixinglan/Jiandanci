@@ -4,9 +4,10 @@ import SwiftUI
 /// 四级 191 单元、托福 170 单元，截断会让后面的词永远学不到。
 struct BooksView: View {
     @Environment(AppModel.self) private var model
+    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("词书").font(Typo.largeTitle).foregroundStyle(Palette.txt)
@@ -23,6 +24,8 @@ struct BooksView: View {
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
+                .frame(maxWidth: 660, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .background(Palette.ink900.ignoresSafeArea())
@@ -30,7 +33,16 @@ struct BooksView: View {
                 BookDetailView(bookID: id)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear { openPendingBook(model.detailBook) }
+            .onChange(of: model.detailBook) { _, id in openPendingBook(id) }
         }
+    }
+
+    /// 今日页点「当前词书」时只设置 detailBook，这里负责把它变成真正的导航。
+    private func openPendingBook(_ id: String?) {
+        guard let id, model.lexicon.book(id) != nil else { return }
+        path = [id]
+        model.detailBook = nil
     }
 
     private func bookCard(_ b: Book) -> some View {
@@ -115,6 +127,8 @@ struct BookDetailView: View {
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.top, 8)
                 .padding(.bottom, 34)
+                .frame(maxWidth: 660, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .background(Palette.ink900.ignoresSafeArea())

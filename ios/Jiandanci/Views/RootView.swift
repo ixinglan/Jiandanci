@@ -21,15 +21,9 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.2), value: model.phase)
         .onChange(of: scenePhase) { _, phase in
-            switch phase {
-            case .background:
-                // 切后台立刻闭嘴，避免锁屏后还在念单词。
-                model.speech.stop()
-            case .active:
-                model.speech.handleInterruptionEnded()
-            default:
-                break
-            }
+            guard phase == .background else { return }
+            // 切后台立刻闭嘴并让出音频会话，避免锁屏后还在念单词、也避免长期占用 duckOthers。
+            model.speech.deactivate()
         }
     }
 

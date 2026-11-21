@@ -63,6 +63,8 @@ struct ResultView: View {
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.top, 20)
                 .padding(.bottom, 34)
+                .frame(maxWidth: 660, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .background(Palette.ink900.ignoresSafeArea())

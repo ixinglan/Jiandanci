@@ -30,9 +30,11 @@ struct SettingsView: View {
         }
         .sheet(item: $exportFile) { file in
             ShareSheet(items: [file.url])
-                .presentationDetents([.medium])
         }
-        .onDisappear { resetTask?.cancel() }
+        .onDisappear {
+            resetTask?.cancel()
+            resetArmed = false
+        }
     }
 
     // MARK: - 外观
@@ -73,7 +75,7 @@ struct SettingsView: View {
                 voiceStrip
                 divider
                 SettingsRow("点卡即发音", detail: "点击左列单词卡时立即朗读；中文释义卡不朗读") {
-                    Toggle("", isOn: Binding(
+                    Toggle("点卡即发音", isOn: Binding(
                         get: { model.settings.tapToSpeak },
                         set: { value in
                             Task { await model.updateSettings { $0.tapToSpeak = value } }
@@ -85,7 +87,7 @@ struct SettingsView: View {
                 rateRow
                 divider
                 SettingsRow("音效", detail: "选中 / 配对成功 / 答错 / 结算的反馈音") {
-                    Toggle("", isOn: Binding(
+                    Toggle("音效", isOn: Binding(
                         get: { model.settings.sound },
                         set: { value in
                             Task {
@@ -610,6 +612,7 @@ struct StepControl: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .accessibilityLabel(icon == "minus" ? "减少" : "增加")
     }
 }
 

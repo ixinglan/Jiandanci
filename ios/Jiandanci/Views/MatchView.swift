@@ -11,24 +11,32 @@ struct MatchView: View {
         if let s = model.session {
             GeometryReader { geo in
                 let cardH = cardHeight(available: geo.size.height)
-                VStack(spacing: 0) {
-                    header(s)
-                        .padding(.horizontal, Metrics.gutter)
-                        .padding(.top, 6)
-                        .padding(.bottom, 12)
+                // 宽屏（iPad / 横屏）上限 560pt，避免卡片被拉成横条。
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    VStack(spacing: 0) {
+                        header(s)
+                            .padding(.horizontal, Metrics.gutter)
+                            .padding(.top, 6)
+                            .padding(.bottom, 12)
 
-                    HStack(alignment: .top, spacing: 10) {
-                        column(s.leftOrder, side: .en, s: s, cardH: cardH)
-                        column(s.rightOrder, side: .zh, s: s, cardH: cardH)
+                        HStack(alignment: .top, spacing: 10) {
+                            column(s.leftOrder, side: .en, s: s, cardH: cardH)
+                            column(s.rightOrder, side: .zh, s: s, cardH: cardH)
+                        }
+                        .padding(.horizontal, Metrics.gutter)
+                        // 5 行卡片必须在固定高度内完整出现；字号上限收到无障碍 1 档，
+                        // 其余页面仍完整跟随 Dynamic Type。
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+
+                        Spacer(minLength: 8)
+                        footer(s)
+                            .padding(.horizontal, Metrics.gutter)
+                            .padding(.bottom, 10)
                     }
-                    .padding(.horizontal, Metrics.gutter)
-
-                    Spacer(minLength: 8)
-                    footer(s)
-                        .padding(.horizontal, Metrics.gutter)
-                        .padding(.bottom, 10)
+                    .frame(width: min(geo.size.width, 560), height: geo.size.height)
+                    Spacer(minLength: 0)
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
             }
             .background(Palette.ink900.ignoresSafeArea())
             .overlay { roundFlashOverlay }
@@ -137,6 +145,7 @@ struct MatchView: View {
         .scaleEffect(good && !reduceMotion ? 1.03 : 1)
         .animation(.spring(response: 0.28, dampingFraction: 0.6), value: good)
         .accessibilityLabel(side == .en ? "英文 \(w.term)" : "中文 \(w.sense)")
+        .accessibilityHint(side == .en ? "点一下朗读并选中，再点右侧对应释义" : "点一下选择这个释义")
         .accessibilityAddTraits(matched ? .isStaticText : .isButton)
         .accessibilityValue(matched ? "已配对" : (selected ? "已选中" : ""))
     }

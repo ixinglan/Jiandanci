@@ -55,6 +55,26 @@ public final class SpeechService: NSObject {
         NotificationCenter.default.addObserver(
             self, selector: #selector(voicesChanged),
             name: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil)
+        // 来电 / 闹钟 / 其它 App 抢占音频时，系统会中断会话。结束时必须重新激活，
+        // 否则本 App 后续朗读全部静音，而用户只会觉得「发音坏了」。
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handleInterruption(_:)),
+            name: AVAudioSession.interruptionNotification, object: nil)
+    }
+
+    @objc private nonisolated func handleInterruption(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        Task { @MainActor in
+            switch type {
+            case .began:
+                self.stop()
+            case .ended:
+                self.handleInterruptionEnded()
+            @unknown default:
+                break
+            }
+        }
     }
 
     deinit {
