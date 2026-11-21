@@ -43,7 +43,14 @@ public final class AppModel {
     }
 
     public func toast(_ text: String, _ kind: Toast.Kind = .info) {
-        toastMessage = Toast(text, kind)
+        let t = Toast(text, kind)
+        toastMessage = t
+        // 唯一出口负责自动消失：调用方不用再关心计时，连点也只保留最新一条。
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_900_000_000)
+            guard let self, self.toastMessage?.id == t.id else { return }
+            self.toastMessage = nil
+        }
     }
 
     /// 供测试注入：指定进度库目录，避免污染真机/模拟器数据。
@@ -89,6 +96,13 @@ public final class AppModel {
 
     private func ms(_ since: Date) -> String {
         String(format: "%.0f ms", Date().timeIntervalSince(since) * 1000)
+    }
+
+    /// 启动失败后的重试入口。词库缺失这类错误修好后不必杀进程。
+    public func retryBoot() async {
+        guard case .failed = phase else { return }
+        phase = .loading
+        await boot()
     }
 
     // MARK: - 持久化

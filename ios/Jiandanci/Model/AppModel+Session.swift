@@ -111,6 +111,7 @@ extension AppModel {
         dealRound(&s, rng: &rng)
         session = s
         lastResult = nil
+        showResult = false
         showMatch = true
         speech.stop()
     }

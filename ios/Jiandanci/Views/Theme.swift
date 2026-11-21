@@ -14,6 +14,10 @@ public enum Palette {
     public static let paper2 = Color(hex: 0xEBE3D2)
     public static let paperInk = Color(hex: 0x141C33)
 
+    /// 彩色填充上的文字。恒定深色，不随主题反转——
+    /// 否则亮色主题下 `ink900` 变成浅色，按钮上的字会直接消失。
+    public static let inkOnAccent = Color(hex: 0x0A1020)
+
     public static let blue = Color(hex: 0x4F7CFF)
     public static let violet = Color(hex: 0x8B5CFF)
     public static let lime = Color(hex: 0xA8E85C)
