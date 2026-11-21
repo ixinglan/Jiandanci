@@ -9,7 +9,8 @@ struct JiandanciApp: App {
             RootView()
                 .environment(model)
                 .task { await model.boot() }
-                .preferredColorScheme(.dark)
+                // 外观由设置驱动：跟随系统 / 亮色 / 暗色。
+                .preferredColorScheme(model.settings.theme.colorScheme)
                 .tint(Palette.accent)
         }
     }

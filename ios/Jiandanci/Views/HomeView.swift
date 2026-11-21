@@ -158,7 +158,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     Text(String(book.title.prefix(1)))
-                        .font(Typo.headline).foregroundStyle(Palette.ink900)
+                        .font(Typo.headline).foregroundStyle(Palette.inkOnAccent)
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(accent))
                     VStack(alignment: .leading, spacing: 1) {

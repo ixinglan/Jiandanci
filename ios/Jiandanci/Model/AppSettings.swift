@@ -2,6 +2,12 @@ import Foundation
 
 /// 用户可改的全部设置。默认值与原型 `DEFAULTS.settings` 逐字一致。
 public struct AppSettings: Sendable, Codable, Equatable {
+
+    /// 外观：跟随系统 / 固定亮色 / 固定暗色。
+    public enum Theme: String, Sendable, Codable, CaseIterable {
+        case system, light, dark
+    }
+
     /// "en-US" / "en-GB"，全局统一口音
     public var accent: String = "en-US"
     /// 点卡即发音
@@ -13,10 +19,30 @@ public struct AppSettings: Sendable, Codable, Equatable {
     public var dailyReview: Int = 40
     /// 语言 -> 系统音色 identifier，空表示自动优选
     public var voice: [String: String] = [:]
+    /// 外观
+    public var theme: Theme = .system
+
+    private enum CodingKeys: String, CodingKey {
+        case accent, tapToSpeak, rate, sound, dailyNew, dailyReview, voice, theme
+    }
 
     public static let `default` = AppSettings()
 
     public init() {}
+
+    /// 兼容旧版本数据：缺字段就取默认值，坏字段就回退并夹紧，
+    /// 绝不因为新增一个设置项把用户整份设置丢掉。
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "en-US"
+        tapToSpeak = try c.decodeIfPresent(Bool.self, forKey: .tapToSpeak) ?? true
+        rate = clamp(try c.decodeIfPresent(Double.self, forKey: .rate) ?? 0.85, 0.5, 1.2)
+        sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? true
+        dailyNew = clamp(try c.decodeIfPresent(Int.self, forKey: .dailyNew) ?? 10, 5, 50)
+        dailyReview = clamp(try c.decodeIfPresent(Int.self, forKey: .dailyReview) ?? 40, 10, 200)
+        voice = try c.decodeIfPresent([String: String].self, forKey: .voice) ?? [:]
+        theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? .system
+    }
 
     /// 从旧版本 / 损坏数据恢复时，逐字段兜底，绝不整体丢弃用户设置。
     public init(partially raw: [String: Any]) {
@@ -28,6 +54,7 @@ public struct AppSettings: Sendable, Codable, Equatable {
         if let v = raw["dailyNew"] as? Int { s.dailyNew = clamp(v, 5, 50) }
         if let v = raw["dailyReview"] as? Int { s.dailyReview = clamp(v, 10, 200) }
         if let v = raw["voice"] as? [String: String] { s.voice = v }
+        if let v = raw["theme"] as? String, let theme = Theme(rawValue: v) { s.theme = theme }
         self = s
     }
 }

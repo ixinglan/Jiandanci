@@ -15,7 +15,8 @@ struct SettingsView: View {
     @State private var showBootLog = false
 
     var body: some View {
-        ScreenScaffold("设置", subtitle: "发音 · 学习计划 · 数据") {
+        ScreenScaffold("设置", subtitle: "外观 · 发音 · 学习计划 · 数据") {
+            appearanceSection
             speechSection
             planSection
             dataSection
@@ -32,6 +33,29 @@ struct SettingsView: View {
                 .presentationDetents([.medium])
         }
         .onDisappear { resetTask?.cancel() }
+    }
+
+    // MARK: - 外观
+
+    private var appearanceSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("外观")
+            VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("主题")
+                        .font(Typo.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.txt)
+                    Text("跟随系统，或固定使用亮色 / 暗色；切换立即生效")
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.txt3)
+                }
+                ThemeSegmented(value: model.settings.theme, onChange: setTheme)
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .glassPanel(tint: Palette.ink700)
+        }
     }
 
     // MARK: - 发音
@@ -374,6 +398,14 @@ struct SettingsView: View {
 
     // MARK: - 动作
 
+    private func setTheme(_ theme: AppSettings.Theme) {
+        guard model.settings.theme != theme else { return }
+        Task {
+            await model.updateSettings { $0.theme = theme }
+            model.toast("外观已切换为「\(theme.label)」", .ok)
+        }
+    }
+
     private func setAccent(_ value: String) {
         guard model.settings.accent != value else { return }
         Task {
@@ -506,6 +538,41 @@ struct AccentSegmented: View {
                 .font(Typo.caption.weight(.semibold))
                 .foregroundStyle(selected ? Palette.inkOnAccent : Palette.txt2)
                 .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(selected ? Palette.accent : .clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// 外观切换：跟随系统 / 亮色 / 暗色。
+struct ThemeSegmented: View {
+    let value: AppSettings.Theme
+    let onChange: (AppSettings.Theme) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AppSettings.Theme.allCases, id: \.self) { theme in
+                segment(theme)
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Palette.ink600))
+        .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("外观主题")
+    }
+
+    private func segment(_ theme: AppSettings.Theme) -> some View {
+        let selected = value == theme
+        return Button {
+            onChange(theme)
+        } label: {
+            Text(theme.label)
+                .font(Typo.caption.weight(.semibold))
+                .foregroundStyle(selected ? Palette.inkOnAccent : Palette.txt2)
+                .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(selected ? Palette.accent : .clear))
         }

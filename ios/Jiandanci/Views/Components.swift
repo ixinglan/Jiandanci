@@ -12,7 +12,7 @@ public struct Chip: View {
     public var body: some View {
         Text(text)
             .font(Typo.caption.weight(.semibold))
-            .foregroundStyle(filled ? Palette.ink900 : color)
+            .foregroundStyle(filled ? Palette.inkOnAccent : color)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .background(
@@ -151,7 +151,7 @@ public struct PrimaryButton: View {
                     Text(subtitle).font(Typo.caption).opacity(0.82)
                 }
             }
-            .foregroundStyle(Palette.ink900)
+            .foregroundStyle(Palette.inkOnAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, subtitle == nil ? 15 : 12)
             .background(
@@ -184,7 +184,7 @@ public struct ToastView: View {
         .padding(.vertical, 10)
         .background(Capsule().fill(Palette.ink600.opacity(0.97)))
         .overlay(Capsule().strokeBorder(color.opacity(0.45), lineWidth: 1))
-        .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
+        .shadow(color: Palette.panelShadow, radius: 14, y: 6)
         .accessibilityElement(children: .combine)
     }
 }

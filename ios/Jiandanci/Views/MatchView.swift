@@ -176,14 +176,16 @@ struct MatchView: View {
         .background(
             RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                 .fill(matched
-                      ? AnyShapeStyle(Palette.paper.opacity(0.1))
+                      ? AnyShapeStyle(Palette.ink500.opacity(0.45))
                       : AnyShapeStyle(LinearGradient(colors: [Palette.paper, Palette.paper2],
                                                      startPoint: .top, endPoint: .bottom)))
         )
         .overlay(
             RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .strokeBorder(ring, lineWidth: selected || good || bad ? 3 : 0)
+                .strokeBorder(selected || good || bad ? ring : Palette.paperInk.opacity(0.10),
+                              lineWidth: selected || good || bad ? 3 : 1)
         )
+        .shadow(color: Palette.panelShadow, radius: 4, y: 1)
         .overlay {
             if matched {
                 Image(systemName: "checkmark.circle.fill")

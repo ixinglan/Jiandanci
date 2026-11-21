@@ -45,7 +45,7 @@ struct BooksView: View {
         return VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 11) {
                 Text(String(b.title.prefix(1)))
-                    .font(Typo.title).foregroundStyle(Palette.ink900)
+                    .font(Typo.title).foregroundStyle(Palette.inkOnAccent)
                     .frame(width: 42, height: 42)
                     .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(accent))
                 VStack(alignment: .leading, spacing: 2) {
@@ -154,7 +154,7 @@ struct BookDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 11) {
                 Text(String(b.title.prefix(1)))
-                    .font(Typo.title).foregroundStyle(Palette.ink900)
+                    .font(Typo.title).foregroundStyle(Palette.inkOnAccent)
                     .frame(width: 44, height: 44)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(accent))
                 VStack(alignment: .leading, spacing: 2) {
