@@ -74,6 +74,7 @@ public enum Typo {
     public static let callout = Font.system(.callout)
     public static let footnote = Font.system(.footnote)
     public static let caption = Font.system(.caption)
+    public static let caption2 = Font.system(.caption2)
     /// 卡片上的英文单词
     public static let word = Font.system(.title3, design: .rounded, weight: .semibold)
     /// 卡片上的中文释义

@@ -175,9 +175,10 @@ struct MatchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .fill(matched ? Palette.paper.opacity(0.1)
-                      : LinearGradient(colors: [Palette.paper, Palette.paper2],
-                                       startPoint: .top, endPoint: .bottom))
+                .fill(matched
+                      ? AnyShapeStyle(Palette.paper.opacity(0.1))
+                      : AnyShapeStyle(LinearGradient(colors: [Palette.paper, Palette.paper2],
+                                                     startPoint: .top, endPoint: .bottom)))
         )
         .overlay(
             RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
@@ -289,20 +290,21 @@ struct MatchView: View {
 }
 
 /// 答错抖动。用 keyframe 而不是 repeatForever，避免残留动画。
+/// 关键帧轨道保持无条件构建，只在渲染时判断 active——
+/// 把 `if active` 放进 keyframes 构建器会触发 Swift 编译器诊断崩溃。
 struct Shake: ViewModifier {
     let active: Bool
+
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: CGFloat(0), trigger: active) { view, x in
-            view.offset(x: x)
+        content.keyframeAnimator(initialValue: Double(0), trigger: active) { view, x in
+            view.offset(x: active ? CGFloat(x) : 0)
         } keyframes: { _ in
-            if active {
-                KeyframeTrack(\.self) {
-                    CubicKeyframe(CGFloat(-7), duration: 0.06)
-                    CubicKeyframe(CGFloat(6), duration: 0.06)
-                    CubicKeyframe(CGFloat(-4), duration: 0.06)
-                    CubicKeyframe(CGFloat(3), duration: 0.06)
-                    CubicKeyframe(CGFloat(0), duration: 0.06)
-                }
+            KeyframeTrack {
+                CubicKeyframe(-7.0, duration: 0.06)
+                CubicKeyframe(6.0, duration: 0.06)
+                CubicKeyframe(-4.0, duration: 0.06)
+                CubicKeyframe(3.0, duration: 0.06)
+                CubicKeyframe(0.0, duration: 0.06)
             }
         }
     }

@@ -8,8 +8,7 @@ struct ProgressView: View {
 
     var body: some View {
         let cards = Array(model.progress.cards.values)
-        var counts = [0, 0, 0, 0]
-        for c in cards { counts[clamp(c.state, 0, 3)] += 1 }
+        let counts = stateCounts(cards)
         let total = max(1, cards.count)
         let starKeys = model.progress.starred.sorted().filter { model.lexicon.word($0) != nil }
 
@@ -87,6 +86,12 @@ struct ProgressView: View {
                     .font(Typo.caption).foregroundStyle(Palette.txt3)
             }
         }
+    }
+
+    private func stateCounts(_ cards: [ReviewCard]) -> [Int] {
+        var out = [0, 0, 0, 0]
+        for c in cards { out[clamp(c.state, 0, 3)] += 1 }
+        return out
     }
 
     private var weekChart: some View {

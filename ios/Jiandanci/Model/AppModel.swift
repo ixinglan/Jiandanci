@@ -146,12 +146,45 @@ public final class AppModel {
 
     public func resetAll() async {
         guard let store else { return }
+        // 与原型一致：清空学习痕迹，但保留用户的发音 / 计划设置。
+        let keptSettings = progress.settings
         do {
             try await store.reset()
             progress = ProgressSnapshot()
+            progress.settings = keptSettings
+            session = nil
+            lastResult = nil
+            showMatch = false
+            showResult = false
+            detailWord = nil
+            var w = ProgressStore.Write()
+            w.settings = keptSettings
+            w.activeBook = progress.activeBook
+            try await store.commit(w)
             bootLog.append("已清空全部学习记录")
         } catch {
             bootLog.append("重置失败：\(error)")
+        }
+    }
+
+    // MARK: - 导出
+
+    /// 导出学习记录到临时文件，交给系统分享面板。返回 nil 表示失败，原因已进 bootLog。
+    public func exportProgress() async -> URL? {
+        guard let store else { return nil }
+        do {
+            let data = try await store.exportJSON(lexiconTotal: lexicon.totalWords)
+            let fmt = DateFormatter()
+            fmt.locale = Locale(identifier: "zh_CN")
+            fmt.dateFormat = "yyyyMMdd-HHmm"
+            let name = "简单词-学习记录-\(fmt.string(from: Date())).json"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            try data.write(to: url, options: .atomic)
+            bootLog.append("已导出学习记录：\(name)")
+            return url
+        } catch {
+            bootLog.append("导出失败：\(error)")
+            return nil
         }
     }
 }
