@@ -1,0 +1,31 @@
+# macOS
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# 可复现的大文件：原始词典 63 MB，按 tools/content/README.md 重新下载
+data/raw/ecdict.csv
+
+# 可复现的 QA 截图：运行 tools/qa/prototype.test.mjs 会重新生成
+tools/qa/shots/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 临时产物
+*.tmp
+*.log

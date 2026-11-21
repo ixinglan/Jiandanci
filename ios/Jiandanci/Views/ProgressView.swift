@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// 进度：累计/掌握/最长连胜 + 近 7 天热力 + 掌握度分布 + 生词本。
+struct ProgressView: View {
+    @Environment(AppModel.self) private var model
+
+    private let stateColors: [Color] = [Palette.coral, Palette.amber, Palette.blue, Palette.lime]
+
+    var body: some View {
+        let cards = Array(model.progress.cards.values)
+        var counts = [0, 0, 0, 0]
+        for c in cards { counts[clamp(c.state, 0, 3)] += 1 }
+        let total = max(1, cards.count)
+        let starKeys = model.progress.starred.sorted().filter { model.lexicon.word($0) != nil }
+
+        ScreenScaffold("进度", subtitle: "所有数据只存在这台设备上") {
+            HStack(spacing: 10) {
+                StatTile("\(cards.count)", "累计学过", color: Palette.accent)
+                StatTile("\(counts[3])", "已掌握", color: Palette.ok)
+                StatTile("\(model.progress.streak.best)", "最长连胜", color: Palette.orange)
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                SectionTitle("近 7 天")
+                weekChart
+            }
+            .padding(15)
+            .glassPanel(tint: Palette.ink700)
+
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("掌握度分布")
+                HStack(spacing: 2) {
+                    ForEach(0..<4, id: \.self) { i in
+                        if counts[i] > 0 {
+                            Rectangle().fill(stateColors[i])
+                                .frame(width: max(3, CGFloat(counts[i]) / CGFloat(total) * 300))
+                        }
+                    }
+                }
+                .frame(height: 10)
+                .clipShape(Capsule())
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if cards.isEmpty {
+                    Text("还没有学习记录，去「今日」开始第一局。")
+                        .font(Typo.footnote).foregroundStyle(Palette.txt3)
+                } else {
+                    Text("共 \(cards.count) 张记忆卡：生疏 \(counts[0]) · 在学 \(counts[1]) · 熟悉 \(counts[2]) · 掌握 \(counts[3])。间隔 ≥ 21 天判为「掌握」。")
+                        .font(Typo.caption).foregroundStyle(Palette.txt3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        ForEach(0..<4, id: \.self) { i in
+                            HStack(spacing: 4) {
+                                Circle().fill(stateColors[i]).frame(width: 7, height: 7)
+                                Text(ReviewCard.stateLabels[i])
+                                    .font(.system(size: 10)).foregroundStyle(Palette.txt3)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(15)
+            .glassPanel(tint: Palette.ink700)
+
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("生词本", trailing: "\(starKeys.count) 词")
+                if starKeys.isEmpty {
+                    EmptyState(icon: "star", title: "生词本是空的",
+                               detail: "配对时答错的词会自动进这里，\n记牢之后自动移出。")
+                } else {
+                    ForEach(starKeys.prefix(60), id: \.self) { key in
+                        if let w = model.lexicon.word(key) {
+                            starRow(w)
+                        }
+                    }
+                    if starKeys.count > 60 {
+                        Text("仅显示前 60 个，共 \(starKeys.count) 个。")
+                            .font(Typo.caption).foregroundStyle(Palette.txt3)
+                    }
+                }
+            }
+            .padding(15)
+            .glassPanel(tint: Palette.ink700)
+
+            if let last = model.progress.streak.lastDay {
+                Text("最近学习日：\(last)")
+                    .font(Typo.caption).foregroundStyle(Palette.txt3)
+            }
+        }
+    }
+
+    private var weekChart: some View {
+        let cal = Calendar.current
+        let today = dayKey()
+        var days: [(key: String, n: Int, label: String, isToday: Bool)] = []
+        let names = Array("日一二三四五六")
+        for i in (0..<7).reversed() {
+            let d = cal.date(byAdding: .day, value: -i, to: Date()) ?? Date()
+            let k = dayKey(d)
+            let st = model.progress.daily[k]
+            let wd = cal.component(.weekday, from: d) - 1
+            days.append((k, (st?.newCount ?? 0) + (st?.reviewCount ?? 0),
+                         String(names[clamp(wd, 0, 6)]), k == today))
+        }
+        let maxN = max(1, days.map(\.n).max() ?? 1)
+
+        return HStack(alignment: .bottom, spacing: 8) {
+            ForEach(days, id: \.key) { d in
+                VStack(spacing: 5) {
+                    Text(d.n > 0 ? "\(d.n)" : "")
+                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Palette.txt3)
+                        .frame(height: 11)
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(d.n > 0 ? (d.isToday ? Palette.accent : Palette.blue.opacity(0.55))
+                              : Palette.ink500.opacity(0.5))
+                        .frame(height: d.n > 0 ? max(8, CGFloat(d.n) / CGFloat(maxN) * 84) : 4)
+                    Text(d.label)
+                        .font(.system(size: 10, weight: d.isToday ? .bold : .regular))
+                        .foregroundStyle(d.isToday ? Palette.accent : Palette.txt3)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(d.key)，\(d.n) 词")
+            }
+        }
+        .frame(height: 122, alignment: .bottom)
+    }
+
+    private func starRow(_ w: Word) -> some View {
+        let due = model.progress.cards[w.key].map { fmtDue($0.due) } ?? "—"
+        return Button {
+            model.speakWord(w)
+            model.detailWord = w
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(w.term).font(Typo.headline).foregroundStyle(Palette.txt)
+                    Text(w.sense).font(Typo.caption).foregroundStyle(Palette.txt3).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Text(due).font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.amber)
+                Image(systemName: "speaker.wave.2")
+                    .font(.caption).foregroundStyle(Palette.txt3)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(Palette.ink600.opacity(0.7)))
+        }
+        .pressable()
+        .accessibilityLabel("\(w.term)，\(w.sense)，\(due)到期")
+    }
+}

@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-11-17T07:20:13.353Z",
+  "source": "prototype/index.html (原样抽取) + tools/content/senses.py",
+  "sensePairs": 14644,
+  "senseDisagreements": 0,
+  "fsrsCases": 240,
+  "fsrsSteps": 3485,
+  "planCases": 40,
+  "files": [
+    {
+      "file": "lexicon_order.json",
+      "bytes": 260431
+    },
+    {
+      "file": "sense_conflict.json",
+      "bytes": 790073
+    },
+    {
+      "file": "fsrs_trajectories.json",
+      "bytes": 1161826
+    },
+    {
+      "file": "session_plans.json",
+      "bytes": 1405414
+    }
+  ],
+  "ms": 317
+}

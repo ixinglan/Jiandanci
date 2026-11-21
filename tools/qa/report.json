@@ -1,0 +1,587 @@
+{
+  "passed": 116,
+  "total": 116,
+  "errors": [],
+  "results": [
+    {
+      "name": "冷启动无需用户操作即拿到音色列表",
+      "ok": true,
+      "detail": "{\"n\":180,\"loaded\":true}"
+    },
+    {
+      "name": "真实词库加载（非 fallback）",
+      "ok": true,
+      "detail": "10513 词"
+    },
+    {
+      "name": "四本词书且只有四本",
+      "ok": true,
+      "detail": "[[\"cet4\",3804],[\"cet6\",1942],[\"toefl\",3389],[\"ielts\",1378]]"
+    },
+    {
+      "name": "侧栏统计接上管线数字",
+      "ok": true,
+      "detail": "词 10,513 / 歧义 0"
+    },
+    {
+      "name": "首屏落在今日",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ECDICT 署名可见",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[01-desktop-home] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "今日页无溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "机身与底部 Tab 完整落在视口内",
+      "ok": true,
+      "detail": "{\"devBottom\":826,\"tabBottom\":815,\"vh\":900,\"tabH\":72,\"devW\":369,\"devH\":782}"
+    },
+    {
+      "name": "侧栏自滚且给出\"下面还有\"提示，滚到底自动收起",
+      "ok": true,
+      "detail": "{\"scrollable\":true,\"hintOn\":true,\"hintOff\":true,\"attribVisible\":true,\"backOn\":true}"
+    },
+    {
+      "name": "首页 CTA 写明了局数与词数",
+      "ok": true,
+      "detail": "2 局配对 · 10 词 · 约 1 分钟"
+    },
+    {
+      "name": "进入配对局",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "实际局数 = 首页承诺局数",
+      "ok": true,
+      "detail": "承诺 2 局 / 实发 2 局"
+    },
+    {
+      "name": "实际词数 = 首页承诺词数",
+      "ok": true,
+      "detail": "承诺 10 词 / 实发 10 词"
+    },
+    {
+      "name": "左 5 张词卡 / 右 5 张释义卡",
+      "ok": true,
+      "detail": "5/5"
+    },
+    {
+      "name": "同屏释义两两不冲突",
+      "ok": true,
+      "detail": "政府 / 范围 / 状态 / 部分 / 也许"
+    },
+    {
+      "name": "左右两列是同一批词的两种排列",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "右列顺序真的被打乱",
+      "ok": true,
+      "detail": "{\"differs\":6,\"sameSet\":true,\"orders\":6}"
+    },
+    {
+      "name": "[02-match-round1] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "配对页无溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "配对页无需滚动即可看到跳过按钮",
+      "ok": true,
+      "detail": "{\"scroll\":0,\"footBottom\":795,\"scBottom\":815,\"min\":82,\"max\":82}"
+    },
+    {
+      "name": "卡片高度弹性填满棋盘",
+      "ok": true,
+      "detail": "82–82px"
+    },
+    {
+      "name": "点词卡即选中并进入朗读态",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "首次点卡真的出声且用的是自然音色",
+      "ok": true,
+      "detail": "{\"text\":\"area\",\"voice\":\"Samantha\",\"uri\":\"Samantha\",\"lang\":\"en-US\",\"rate\":0.8500000238418579,\"pitch\":1,\"volume\":1}"
+    },
+    {
+      "name": "答错有红色反馈",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "答错断连击",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "答错计入尝试但不扣任何生命值",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "答错不提前写学习记录",
+      "ok": true,
+      "detail": "0 张卡"
+    },
+    {
+      "name": "[03-match-wrong] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "第一局结束进入第二局",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "连击累计",
+      "ok": true,
+      "detail": "combo=5"
+    },
+    {
+      "name": "[04-match-round2] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "走完计划局数后进入结算",
+      "ok": true,
+      "detail": "result"
+    },
+    {
+      "name": "结算词数 = 计划词数",
+      "ok": true,
+      "detail": "10 / 计划 10"
+    },
+    {
+      "name": "结算列表逐词可点",
+      "ok": true,
+      "detail": "10 行"
+    },
+    {
+      "name": "FSRS 排期文案有真实数字",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "学习记录已落库",
+      "ok": true,
+      "detail": "10 张卡"
+    },
+    {
+      "name": "答错的词拿到 Again/模糊评级",
+      "ok": true,
+      "detail": "[2,4,4,4,4,4]"
+    },
+    {
+      "name": "首次答对的词不再一律判秒答",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[05-result] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "结算页无溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "今日统计回写",
+      "ok": true,
+      "detail": "{\"today\":10,\"total\":10,\"mastered\":\"已掌握 0\",\"rev\":0,\"streak\":1}"
+    },
+    {
+      "name": "连胜点亮",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[06-home-after] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "词书页四张卡",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[07-books] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "进入词书详情",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "切换到托福",
+      "ok": true,
+      "detail": "{\"book\":\"toefl\",\"units\":170,\"title\":\"托福\"}"
+    },
+    {
+      "name": "单元网格渲染全部单元（不截断）",
+      "ok": true,
+      "detail": "170 单元"
+    },
+    {
+      "name": "[08-book-detail] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "词书详情无溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "从单元直接开练",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "单元局用的是该单元的词",
+      "ok": true,
+      "detail": "{\"book\":\"toefl\",\"n\":4,\"first\":[\"standing\",\"counselor\",\"founder\",\"rumor\",\"administrative\"]}"
+    },
+    {
+      "name": "[09-unit-match] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "跳过本局可用",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "退出本局回到今日",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[10-progress] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "进度页有真实数据",
+      "ok": true,
+      "detail": "{\"total\":15,\"heat\":7,\"dist\":4}"
+    },
+    {
+      "name": "进度页无溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "词卡详情抽屉打开",
+      "ok": true,
+      "detail": " area /'єәriә/词性未标注在学 美式朗读 英式朗读 主释义 · 用于配对"
+    },
+    {
+      "name": "词卡有美/英双发音按钮",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[11-word-sheet] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "加入生词本生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "词卡可关闭",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[12-settings] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "语音引擎已加载系统音色",
+      "ok": true,
+      "detail": "22 个候选 · 首选 Samantha"
+    },
+    {
+      "name": "美式音色不是特效音色",
+      "ok": true,
+      "detail": "{\"base\":\"Samantha\",\"novelty\":false}"
+    },
+    {
+      "name": "英式音色不是特效音色",
+      "ok": true,
+      "detail": "{\"base\":\"Daniel\",\"novelty\":false}"
+    },
+    {
+      "name": "有 Samantha 时美式必须优选它或增强版",
+      "ok": true,
+      "detail": "{\"us\":\"Samantha\",\"gb\":\"Daniel\",\"samantha\":true,\"daniel\":true,\"usHD\":false,\"gbHD\":false}"
+    },
+    {
+      "name": "有 Daniel 时英式必须优选它或增强版",
+      "ok": true,
+      "detail": "{\"us\":\"Samantha\",\"gb\":\"Daniel\",\"samantha\":true,\"daniel\":true,\"usHD\":false,\"gbHD\":false}"
+    },
+    {
+      "name": "特效音色全部被挡在候选之外",
+      "ok": true,
+      "detail": "英语音色 41 个 / 屏蔽 19 个：Albert、Bad News、Bahh、Bells、Boing、Bubbles"
+    },
+    {
+      "name": "自动模式取自然度最高的音色",
+      "ok": true,
+      "detail": "Samantha vs Samantha"
+    },
+    {
+      "name": "音色选择器渲染出可选项",
+      "ok": true,
+      "detail": "{\"n\":15,\"checked\":1,\"label\":\"Samantha · 本地音色 · EN-US · 自动优选\",\"note\":\"已屏蔽 19 个 macOS 特效音色（Albert / Zarvox / Bad News 这类机器怪叫），只留自然人声。点芯片即时试听。想更像真人：系统设置 → 辅助功能 → \"}"
+    },
+    {
+      "name": "设置页写明当前用的音色",
+      "ok": true,
+      "detail": "Samantha · 本地音色 · EN-US · 自动优选"
+    },
+    {
+      "name": "点音色芯片即时切换并写入设置",
+      "ok": true,
+      "detail": "{\"uri\":\"Eddy (英语（美国）)\",\"saved\":\"Eddy (英语（美国）)\",\"picked\":\"Eddy (英语（美国）)\",\"checked\":[\"Eddy (英语（美国）)\"],\"spoken\":{\"text\":\"beautiful\",\"voice\":\"Eddy (英语（美国）)\",\"uri\":\"Eddy (英语（美国）)\",\"lang\":\"en-US\",\"rate\":0.8500000238418579,\"pit"
+    },
+    {
+      "name": "音色芯片单选态唯一",
+      "ok": true,
+      "detail": "[\"Eddy (英语（美国）)\"]"
+    },
+    {
+      "name": "选音色当场试听且音高正常",
+      "ok": true,
+      "detail": "{\"text\":\"beautiful\",\"voice\":\"Eddy (英语（美国）)\",\"uri\":\"Eddy (英语（美国）)\",\"lang\":\"en-US\",\"rate\":0.8500000238418579,\"pitch\":1,\"volume\":1}"
+    },
+    {
+      "name": "「自动」芯片回到优选音色",
+      "ok": true,
+      "detail": "{\"saved\":null,\"base\":\"Samantha\",\"top\":\"Samantha\"}"
+    },
+    {
+      "name": "音色条支持左右键切换且焦点跟随",
+      "ok": true,
+      "detail": "{\"checked\":[\"Samantha\"],\"focused\":\"Samantha\",\"roving\":1,\"fade\":true}"
+    },
+    {
+      "name": "音色条可横滑且有边缘渐隐提示",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "试听按钮真的发起朗读",
+      "ok": true,
+      "detail": "{\"text\":\"beautiful\",\"voice\":\"Samantha\",\"uri\":\"Samantha\",\"lang\":\"en-US\",\"rate\":0.8500000238418579,\"pitch\":1,\"volume\":1}"
+    },
+    {
+      "name": "控制台同步显示当前音色",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[12-settings-voice] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "英式口音切换生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "切换英式后立刻用英式音色朗读",
+      "ok": true,
+      "detail": "{\"last\":{\"text\":\"beautiful\",\"voice\":\"Daniel\",\"uri\":\"Daniel\",\"lang\":\"en-GB\",\"rate\":0.8500000238418579,\"pitch\":1,\"volume\":1},\"want\":\"Daniel\",\"novelty\":false}"
+    },
+    {
+      "name": "点卡即发音可关闭",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "音效开关双向同步",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "语速滑杆联动",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "每日新词步进器",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "每日复习步进器（修复过闭合标签）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "设置页无溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "内容体检抽屉打开并出表",
+      "ok": true,
+      "detail": " 内容体检 用与 Python 管线完全相同的冲突判定，从各词书的真实学习窗口随机构局，逐对检查「两个中文选项是否都能匹配同一个单词」。 词书局数失败歧义对托福735 00六级748 00雅思769 00四级748 00 ✅ 共 3,000 局 · 歧义对 0 · 出题失败 0 · 耗时 14ms 判定规则：释义相同 / 互为子串 / 去功能字后字符重合率 ≥ 0.5 或 Jaccard ≥ 0.34 即视为冲突，必须分到不同局。 完成 "
+    },
+    {
+      "name": "原型侧压测同样零歧义",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[13-qa-sheet] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "导出学习数据触发下载",
+      "ok": true,
+      "detail": "jiandanci-progress-2026-11-17.json"
+    },
+    {
+      "name": "localStorage 持久化",
+      "ok": true,
+      "detail": "2937 字节"
+    },
+    {
+      "name": "刷新后进度与设置都还在",
+      "ok": true,
+      "detail": "{\"cards\":15,\"book\":\"toefl\",\"accent\":\"en-GB\",\"rate\":0.6}"
+    },
+    {
+      "name": "反复开局不堆积 DOM / 画布",
+      "ok": true,
+      "detail": "{\"canvases\":1,\"enCards\":5,\"zhCards\":5,\"screen\":\"home\"}"
+    },
+    {
+      "name": "全程朗读没有一次用到特效音色",
+      "ok": true,
+      "detail": "33 次朗读 / 越界 0 次 / 音色 Samantha、Eddy (英语（美国）)、Daniel"
+    },
+    {
+      "name": "朗读语速跟随设置且音高恒为 1",
+      "ok": true,
+      "detail": "[0.8500000238418579,0.6000000238418579]"
+    },
+    {
+      "name": "每次朗读都拿到了具体音色（没有空音色降级）",
+      "ok": true,
+      "detail": "0 次空音色"
+    },
+    {
+      "name": "键盘 1 / Q 可完成一次配对",
+      "ok": true,
+      "detail": "all=1"
+    },
+    {
+      "name": "Esc 退出本局",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "重置需二次确认",
+      "ok": true,
+      "detail": " 再点一次，确认清空此操作不可撤销 · 3 秒后自动取消 "
+    },
+    {
+      "name": "重置清空学习记录",
+      "ok": true,
+      "detail": "{\"cards\":0,\"total\":\"0\"}"
+    },
+    {
+      "name": "移动端侧栏隐藏、无横向溢出",
+      "ok": true,
+      "detail": "{\"railHidden\":true,\"overflow\":false,\"startVisible\":true,\"tabbar\":4}"
+    },
+    {
+      "name": "移动端主按钮与底栏可达",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "移动端 10 张牌全部在屏内且有高度",
+      "ok": true,
+      "detail": "{\"n\":10,\"offscreen\":0,\"zero\":0,\"overflow\":false,\"scroll\":0,\"footBottom\":824,\"limit\":844,\"heights\":[96,96,96,96,96,96,96,96,96,96]}"
+    },
+    {
+      "name": "移动端配对页一屏放得下，跳过按钮不被遮挡",
+      "ok": true,
+      "detail": "滚动 0px · 脚 824 / 边界 844 · 卡高 96–96"
+    },
+    {
+      "name": "移动端可完成整局",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "移动端音色条横滑不撑破机身",
+      "ok": true,
+      "detail": "{\"overflow\":false,\"chips\":15,\"scrollable\":true,\"rowRight\":371,\"vw\":390,\"testInside\":true,\"picked\":\"Samantha\",\"novelty\":false}"
+    },
+    {
+      "name": "移动端默认音色同样是自然人声",
+      "ok": true,
+      "detail": "{\"overflow\":false,\"chips\":15,\"scrollable\":true,\"rowRight\":371,\"vw\":390,\"testInside\":true,\"picked\":\"Samantha\",\"novelty\":false}"
+    },
+    {
+      "name": "[23-tablet-900] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "900px 断点无横向溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[24-desktop-final] 机身未位移 · 关闭的抽屉不可见不可聚焦",
+      "ok": true,
+      "detail": "{\"top\":0,\"left\":0,\"leaky\":0}"
+    },
+    {
+      "name": "全程零控制台错误 / 未捕获异常",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+import SwiftUI
+
+/// 结算：成绩四宫格 + 本轮词表（可点发音）+ FSRS 排期说明 + 再来一轮。
+struct ResultView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let r = model.lastResult {
+            let book = model.lexicon.book(r.book)
+            let accent = book.map { Palette.bookAccent($0.accentHex) } ?? Palette.accent
+            let ctx = model.queueContext()
+            let words = model.lexicon.words(r.book)
+            let rn = min(ctx.remainingNew, SessionPlanner.newWords(words, book: r.book, ctx: ctx).count)
+            let rv = min(ctx.remainingReview, SessionPlanner.dueWords(words, book: r.book, ctx: ctx).count)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(r.title).font(Typo.largeTitle).foregroundStyle(r.partial ? Palette.amber : Palette.ok)
+                        Text("\(book?.title ?? r.book) · \(r.rounds) 局配对" + (r.partial ? " · 提前退出" : ""))
+                            .font(Typo.footnote).foregroundStyle(Palette.txt3)
+                    }
+
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
+                                        GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        StatTile("\(r.learned.count)", "本轮学过", color: accent)
+                        StatTile("\(Int((r.accuracy * 100).rounded()))%", "正确率", color: Palette.teal)
+                        StatTile("\(r.best)", "最佳连击", color: Palette.orange)
+                        StatTile(formatDuration(r.ms), "用时", color: Palette.violet)
+                    }
+
+                    SectionTitle("本轮词表", trailing: "点一行即发音")
+                    VStack(spacing: 8) {
+                        ForEach(r.learned, id: \.self) { key in
+                            if let w = model.lexicon.word(key) {
+                                wordRow(w, rating: r.ratings[key] ?? 3)
+                            }
+                        }
+                    }
+
+                    srsNote(r)
+
+                    PrimaryButton(
+                        (rn + rv) > 0 ? "再来一轮" : "自由复习",
+                        subtitle: (rn + rv) > 0 ? "今日还剩 \(rn) 新词 · \(rv) 待复习" : "今日队列已清空，进入自由复习",
+                        color: accent
+                    ) {
+                        Task { await model.startSession(book: r.book, free: (rn + rv) <= 0) }
+                    }
+
+                    Button {
+                        model.showResult = false
+                        model.selectedTab = .home
+                    } label: {
+                        Text("回到今日")
+                            .font(Typo.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.txt2)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .pressable()
+                }
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.top, 20)
+                .padding(.bottom, 34)
+            }
+            .scrollIndicators(.hidden)
+            .background(Palette.ink900.ignoresSafeArea())
+        } else {
+            Palette.ink900.ignoresSafeArea()
+        }
+    }
+
+    private func wordRow(_ w: Word, rating: Int) -> some View {
+        let color: Color = {
+            switch rating {
+            case 1: return Palette.danger
+            case 2: return Palette.amber
+            case 4: return Palette.teal
+            default: return Palette.ok
+            }
+        }()
+        let label = ["", "生疏", "模糊", "记得", "秒答"][clamp(rating, 1, 4)]
+        return Button {
+            model.speakWord(w)
+            model.detailWord = w
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(w.term).font(Typo.headline).foregroundStyle(Palette.txt)
+                    Text(w.sense).font(Typo.caption).foregroundStyle(Palette.txt3)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Chip(label, color: color)
+                Image(systemName: "speaker.wave.2")
+                    .font(.caption).foregroundStyle(Palette.txt3)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .glassPanel(radius: Metrics.chipRadius, tint: Palette.ink700)
+        }
+        .pressable()
+        .accessibilityLabel("\(w.term)，\(w.sense)，评级 \(label)")
+    }
+
+    private func srsNote(_ r: SessionResult) -> some View {
+        let now = Date().timeIntervalSince1970 * 1000
+        let dues = r.learned.compactMap { model.progress.cards[$0] }.sorted { $0.due < $1.due }
+        let soon = dues.filter { $0.due - now < kDay }.count
+        let later = dues.count - soon
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("复习排期")
+            if let first = dues.first {
+                Text("按 FSRS 记忆模型排期：\(soon) 个词会在 24 小时内回到复习队列，其余 \(later) 个按更长间隔往后排。最近一个到期：\(fmtDue(first.due))。")
+                    .font(Typo.footnote).foregroundStyle(Palette.txt2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("这一轮没有产生新的复习安排。")
+                    .font(Typo.footnote).foregroundStyle(Palette.txt3)
+            }
+            Text("答错的词会在 2 分钟后再考一次，答对且反应快的词间隔会拉长。")
+                .font(Typo.caption).foregroundStyle(Palette.txt3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .glassPanel(radius: Metrics.cardRadius, tint: Palette.ink700)
+    }
+}
+
+func fmtDue(_ ms: Millis) -> String {
+    let delta = ms - Date().timeIntervalSince1970 * 1000
+    if delta <= 0 { return "现在" }
+    let mins = Int(delta / kMinute)
+    if mins < 60 { return "\(max(1, mins)) 分钟后" }
+    let hours = mins / 60
+    if hours < 24 { return "\(hours) 小时后" }
+    let days = hours / 24
+    if days < 30 { return "\(days) 天后" }
+    return "\(days / 30) 个月后"
+}
