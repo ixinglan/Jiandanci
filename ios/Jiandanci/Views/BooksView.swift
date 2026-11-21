@@ -120,7 +120,7 @@ struct BookDetailView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 5),
                               spacing: 9) {
                         ForEach(0..<b.unitCount, id: \.self) { u in
-                            unitCell(u, words: buckets[u] ?? [], accent: accent, now: ctx.now)
+                            unitCell(u, words: buckets[u], accent: accent, now: ctx.now)
                         }
                     }
                 }
