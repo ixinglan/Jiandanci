@@ -157,6 +157,35 @@ extension View {
     public func glassPanel(radius: CGFloat = Metrics.panelRadius, tint: Color = Palette.ink700) -> some View {
         modifier(GlassPanel(radius: radius, tint: tint))
     }
+
+    /// 主任务卡：比普通玻璃面板高一个层级——
+    /// 更深的底色、更明显的描边与投影，首页只允许出现一张，形成视觉重心。
+    public func heroPanel(accent: Color = Palette.accent) -> some View {
+        modifier(HeroPanel(accent: accent))
+    }
+}
+
+/// 首页主任务卡容器。顶部一道品牌色高光，是全 App 唯一的「强卡片」。
+public struct HeroPanel: ViewModifier {
+    var accent: Color
+    public func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(Palette.ink800)
+            )
+            .overlay(alignment: .top) {
+                accent
+                    .frame(height: 3)
+                    .padding(.horizontal, 28)
+                    .opacity(0.85)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(Palette.line2, lineWidth: 1)
+            )
+            .shadow(color: Palette.panelShadow, radius: 18, x: 0, y: 8)
+    }
 }
 
 extension AppSettings.Theme {

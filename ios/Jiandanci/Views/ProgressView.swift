@@ -14,37 +14,47 @@ struct ProgressView: View {
 
         ScreenScaffold("进度", subtitle: "所有数据只存在这台设备上") {
             HStack(spacing: 10) {
-                StatTile("\(cards.count)", "累计学过", color: Palette.accent)
-                StatTile("\(counts[3])", "已掌握", color: Palette.ok)
-                StatTile("\(model.progress.streak.best)", "最长连胜", color: Palette.orange)
+                StatTile("\(cards.count)", "累计学过", color: Palette.accent,
+                         icon: "books.vertical.fill", unit: "词")
+                StatTile("\(counts[3])", "已掌握", color: Palette.ok,
+                         icon: "checkmark.seal.fill", unit: "词")
+                StatTile("\(model.progress.streak.best)", "最长连胜", color: Palette.orange,
+                         icon: "flame.fill", unit: "天")
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                SectionTitle("近 7 天")
+                HStack {
+                    Eyebrow("近 7 天学习量")
+                    Spacer()
+                    Text("单位：词").font(Typo.caption2).foregroundStyle(Palette.txt3)
+                }
                 weekChart
             }
             .padding(15)
             .glassPanel(tint: Palette.ink700)
 
             VStack(alignment: .leading, spacing: 10) {
-                SectionTitle("掌握度分布")
-                HStack(spacing: 2) {
-                    ForEach(0..<4, id: \.self) { i in
-                        if counts[i] > 0 {
-                            Rectangle().fill(stateColors[i])
-                                .frame(width: max(3, CGFloat(counts[i]) / CGFloat(total) * 300))
+                Eyebrow("掌握度分布")
+                // 没有记录时也保留一条占位轨道，避免出现「空了一块」的困惑。
+                Capsule().fill(Palette.ink500.opacity(0.5))
+                    .frame(height: 10)
+                    .overlay(alignment: .leading) {
+                        HStack(spacing: 2) {
+                            ForEach(0..<4, id: \.self) { i in
+                                if counts[i] > 0 {
+                                    Rectangle().fill(stateColors[i])
+                                        .frame(width: max(3, CGFloat(counts[i]) / CGFloat(total) * 300))
+                                }
+                            }
                         }
+                        .clipShape(Capsule())
                     }
-                }
-                .frame(height: 10)
-                .clipShape(Capsule())
-                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if cards.isEmpty {
                     Text("还没有学习记录，去「今日」开始第一局。")
                         .font(Typo.footnote).foregroundStyle(Palette.txt3)
                 } else {
-                    Text("共 \(cards.count) 张记忆卡：生疏 \(counts[0]) · 在学 \(counts[1]) · 熟悉 \(counts[2]) · 掌握 \(counts[3])。间隔 ≥ 21 天判为「掌握」。")
+                    Text("共 \(cards.count) 张记忆卡：生疏 \(counts[0]) · 在学 \(counts[1]) · 熟悉 \(counts[2]) · 掌握 \(counts[3])。复习间隔达到 21 天即判为「掌握」。")
                         .font(Typo.caption).foregroundStyle(Palette.txt3)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
@@ -62,7 +72,11 @@ struct ProgressView: View {
             .glassPanel(tint: Palette.ink700)
 
             VStack(alignment: .leading, spacing: 10) {
-                SectionTitle("生词本", trailing: "\(starKeys.count) 词")
+                HStack {
+                    Eyebrow("生词本")
+                    Spacer()
+                    Text("\(starKeys.count) 词").font(Typo.caption2).foregroundStyle(Palette.txt3)
+                }
                 if starKeys.isEmpty {
                     EmptyState(icon: "star", title: "生词本是空的",
                                detail: "配对时答错的词会自动进这里，\n记牢之后自动移出。")

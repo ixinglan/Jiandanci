@@ -2,6 +2,24 @@ import SwiftUI
 
 // MARK: - 小组件
 
+/// 编辑式分组标签：小号、加宽字距，用来给卡片/区块定调，
+/// 比直接放一个大标题更有层级，也让用户先读懂「这一块是什么」。
+public struct Eyebrow: View {
+    let text: String
+    var color: Color = Palette.txt3
+    public init(_ text: String, color: Color = Palette.txt3) {
+        self.text = text; self.color = color
+    }
+    public var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .bold))
+            .tracking(1.6)
+            .textCase(.uppercase)
+            .foregroundStyle(color)
+            .lineLimit(1)
+    }
+}
+
 public struct Chip: View {
     let text: String
     var color: Color = Palette.txt2
@@ -22,24 +40,44 @@ public struct Chip: View {
     }
 }
 
+/// 统计块。数字 + 完整含义标签（必填，不允许出现看不懂的裸数字），
+/// 可选 SF Symbol 图标与数字单位后缀。
 public struct StatTile: View {
     let value: String
     let label: String
+    var unit: String?
+    var icon: String?
     var color: Color = Palette.txt
-    public init(_ value: String, _ label: String, color: Color = Palette.txt) {
+    public init(_ value: String, _ label: String, color: Color = Palette.txt,
+                icon: String? = nil, unit: String? = nil) {
         self.value = value; self.label = label; self.color = color
+        self.icon = icon; self.unit = unit
     }
     public var body: some View {
-        VStack(spacing: 4) {
-            Text(value).font(Typo.metric).foregroundStyle(color)
-                .monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.6)
+        VStack(alignment: .leading, spacing: 7) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(color)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).font(Typo.metric).foregroundStyle(color)
+                    .monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                if let unit {
+                    Text(unit).font(Typo.caption.weight(.semibold))
+                        .foregroundStyle(Palette.txt3)
+                }
+            }
             Text(label).font(Typo.caption).foregroundStyle(Palette.txt3)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13)
         .glassPanel(radius: Metrics.cardRadius, tint: Palette.ink700)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label) \(value)\(unit ?? "")")
     }
 }
 

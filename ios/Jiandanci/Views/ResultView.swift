@@ -15,21 +15,36 @@ struct ResultView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(r.title).font(Typo.largeTitle).foregroundStyle(r.partial ? Palette.amber : Palette.ok)
-                        Text("\(book?.title ?? r.book) · \(r.rounds) 局配对" + (r.partial ? " · 提前退出" : ""))
-                            .font(Typo.footnote).foregroundStyle(Palette.txt3)
+                    HStack(spacing: 12) {
+                        Image(systemName: r.partial ? "flag.circle.fill" : "checkmark.seal.fill")
+                            .font(.system(size: 42, weight: .semibold))
+                            .foregroundStyle(r.partial ? Palette.amber : Palette.ok)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(r.title).font(Typo.largeTitle)
+                                .foregroundStyle(r.partial ? Palette.amber : Palette.ok)
+                            Text("\(book?.title ?? r.book) · \(r.rounds) 局配对" + (r.partial ? " · 提前退出" : ""))
+                                .font(Typo.footnote).foregroundStyle(Palette.txt3)
+                        }
                     }
 
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10),
                                         GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        StatTile("\(r.learned.count)", "本轮学过", color: accent)
-                        StatTile("\(Int((r.accuracy * 100).rounded()))%", "正确率", color: Palette.teal)
-                        StatTile("\(r.best)", "最佳连击", color: Palette.orange)
-                        StatTile(formatDuration(r.ms), "用时", color: Palette.violet)
+                        StatTile("\(r.learned.count)", "本轮学过", color: accent,
+                                 icon: "rectangle.stack.fill", unit: "词")
+                        StatTile("\(Int((r.accuracy * 100).rounded()))", "正确率", color: Palette.teal,
+                                 icon: "target", unit: "%")
+                        StatTile("\(r.best)", "最佳连击", color: Palette.orange,
+                                 icon: "flame.fill", unit: "次")
+                        StatTile(formatDuration(r.ms), "用时", color: Palette.blue,
+                                 icon: "clock.fill")
                     }
 
-                    SectionTitle("本轮词表", trailing: "点一行即发音")
+                    HStack {
+                        Eyebrow("本轮词表")
+                        Spacer()
+                        Text("点一行即发音").font(Typo.caption2).foregroundStyle(Palette.txt3)
+                    }
                     VStack(spacing: 8) {
                         ForEach(r.learned, id: \.self) { key in
                             if let w = model.lexicon.word(key) {
@@ -111,17 +126,17 @@ struct ResultView: View {
         let dues = r.learned.compactMap { model.progress.cards[$0] }.sorted { $0.due < $1.due }
         let soon = dues.filter { $0.due - now < kDay }.count
         let later = dues.count - soon
-        return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("复习排期")
+        return VStack(alignment: .leading, spacing: 7) {
+            Eyebrow("接下来怎么复习")
             if let first = dues.first {
-                Text("按 FSRS 记忆模型排期：\(soon) 个词会在 24 小时内回到复习队列，其余 \(later) 个按更长间隔往后排。最近一个到期：\(fmtDue(first.due))。")
+                Text("\(soon) 个词会在 24 小时内再次出现，其余 \(later) 个隔更久再复习。最近一次：\(fmtDue(first.due))。")
                     .font(Typo.footnote).foregroundStyle(Palette.txt2)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("这一轮没有产生新的复习安排。")
                     .font(Typo.footnote).foregroundStyle(Palette.txt3)
             }
-            Text("答错的词会在 2 分钟后再考一次，答对且反应快的词间隔会拉长。")
+            Text("答错的词 2 分钟后会再考一次；答得又快又准，复习间隔会自动拉长。")
                 .font(Typo.caption).foregroundStyle(Palette.txt3)
                 .fixedSize(horizontal: false, vertical: true)
         }

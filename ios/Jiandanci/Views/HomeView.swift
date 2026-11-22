@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// 今日：问候 + 完成度环 + 新词/复习队列 + 主 CTA + 当前词书。
+/// 今日页。叙事顺序：问候/连胜 → 一张主任务卡（完成度环 + 新词/复习两个队列，
+/// 所有「今天的数字」集中在这一张卡里，不再分散重复）→ 底部固定 CTA（拇指位）
+/// → 今日数据（每个数字都带完整含义标签）→ 当前词书。
 /// CTA 的局数直接问 `SessionPlanner.plan`，绝不自己再算一遍。
 struct HomeView: View {
     @Environment(AppModel.self) private var model
@@ -16,52 +18,254 @@ struct HomeView: View {
         let total = rn + rv
         let plan = model.plannedSession(free: total <= 0)
         let learned = SessionPlanner.learnedCount(words, book: model.progress.activeBook, ctx: ctx)
-        let mastered = SessionPlanner.masteredCount(words, book: model.progress.activeBook, ctx: ctx)
         let t = model.todayStat()
         let goal = model.progress.settings.dailyNew + rv
         let done = t.newCount + t.reviewCount
         let pct = goal > 0 ? clamp(Double(done) / Double(goal), 0, 1) : 1
         let accent = book.map { Palette.bookAccent($0.accentHex) } ?? Palette.accent
+        let accText = t.all > 0 ? "\(Int((Double(t.ok) / Double(t.all) * 100).rounded()))" : "—"
 
-        ScreenScaffold(greeting(), subtitle: "简单词 · 配对记忆，每天一点点") {
-            hero(plan: plan, total: total, pct: pct, accent: accent,
-                 bookTitle: book?.title ?? "—", mastered: mastered)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                heroCard(rn: rn, rv: rv, total: total, done: done, goal: goal,
+                         pct: pct, accent: accent, learned: learned,
+                         bookTitle: book?.title ?? "—", freshLeft: fresh.count, dueTotal: due.count)
 
-            queueSection(rn: rn, rv: rv, fresh: fresh.count, due: due.count,
-                         learned: learned, bookTitle: book?.title ?? "", accent: accent)
+                if model.progress.cards.isEmpty {
+                    howToPlay
+                }
 
-            if model.progress.cards.isEmpty {
-                howToPlay
+                statsSection(done: done, accText: accText)
+
+                if let book {
+                    bookSection(book, learned: learned, accent: accent)
+                }
             }
-
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.top, 10)
+            .padding(.bottom, 108) // 给底部固定 CTA 让位
+            .frame(maxWidth: 660, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+        .background(Palette.ink900.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
             PrimaryButton(
-                total > 0 ? "开始学习" : (learned > 0 ? "自由复习" : "开始学习"),
+                total > 0 ? "开始今天的学习" : (learned > 0 ? "自由复习一轮" : "开始学习"),
                 subtitle: ctaSubtitle(plan: plan, total: total),
                 color: accent
             ) {
                 Task { await model.startSession(free: total <= 0) }
             }
-            .padding(.top, 2)
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .background(
+                Palette.ink900.opacity(0.96)
+                    .ignoresSafeArea(edges: .bottom)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(Palette.line).frame(height: 1)
+                    }
+            )
+        }
+    }
 
-            HStack(spacing: 10) {
-                StatTile("\(done)", "今日已学")
-                StatTile(t.all > 0 ? "\(Int((Double(t.ok) / Double(t.all) * 100).rounded()))%" : "—",
-                         "正确率", color: Palette.teal)
-                StatTile("\(totalLearned)", "累计学过", color: Palette.violet)
+    // MARK: - 顶部问候
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(greeting()).font(Typo.largeTitle).foregroundStyle(Palette.txt)
+                Text(Self.dateLine)
+                    .font(Typo.footnote).foregroundStyle(Palette.txt3)
             }
-
-            if let book {
-                bookCard(book, learned: learned, accent: accent)
-            }
-
+            Spacer(minLength: 12)
             if model.progress.streak.count > 0 {
-                streakNote
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.orange)
+                    Text("\(model.progress.streak.count) 天")
+                        .font(Typo.callout.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Palette.txt)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Palette.orange.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(Palette.orange.opacity(0.35), lineWidth: 1))
+                .accessibilityLabel("连续打卡 \(model.progress.streak.count) 天")
             }
         }
     }
 
-    private var totalLearned: Int {
-        model.progress.cards.count
+    static var dateLine: String {
+        Date.now.formatted(.dateTime.locale(Locale(identifier: "zh_CN"))
+            .month().day().weekday(.short))
+    }
+
+    // MARK: - 主任务卡（全页唯一强卡片）
+
+    private func heroCard(rn: Int, rv: Int, total: Int, done: Int, goal: Int,
+                          pct: Double, accent: Color, learned: Int,
+                          bookTitle: String, freshLeft: Int, dueTotal: Int) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Eyebrow("今日任务", color: accent)
+                Spacer()
+                Text(bookTitle)
+                    .font(Typo.caption.weight(.semibold))
+                    .foregroundStyle(Palette.txt3)
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    headline(rn: rn, rv: rv)
+                    Text("目标 \(goal) 词 · 已完成 \(done) 词")
+                        .font(Typo.footnote.weight(.medium))
+                        .foregroundStyle(Palette.txt2)
+                        .monospacedDigit()
+                }
+                Spacer(minLength: 8)
+                VStack(spacing: 4) {
+                    ProgressRing(pct, color: accent)
+                        .frame(width: 86, height: 86)
+                    Text("完成度").font(Typo.caption2).foregroundStyle(Palette.txt3)
+                }
+            }
+
+            HStack(spacing: 10) {
+                queueBlock(icon: "sparkles", color: accent, n: rn,
+                           title: "新词待学",
+                           note: rn > 0 ? "从第 \(learned / 20 + 1) 单元开始" : "今日无新词")
+                queueBlock(icon: "arrow.triangle.2.circlepath", color: Palette.teal, n: rv,
+                           title: "到期复习",
+                           note: rv > 0
+                               ? (rv < dueTotal ? "共 \(dueTotal) 词到期" : "到期词今天可全部复习")
+                               : "暂无到期词")
+            }
+        }
+        .padding(18)
+        .heroPanel(accent: accent)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func headline(rn: Int, rv: Int) -> some View {
+        if rn > 0 && rv > 0 {
+            (Text("学 ").foregroundStyle(Palette.txt)
+             + Text("\(rn)").foregroundStyle(Palette.accent)
+             + Text(" 个新词，复习 ").foregroundStyle(Palette.txt)
+             + Text("\(rv)").foregroundStyle(Palette.teal)
+             + Text(" 词").foregroundStyle(Palette.txt))
+                .font(Typo.title)
+        } else if rn > 0 {
+            (Text("今天学 ").foregroundStyle(Palette.txt)
+             + Text("\(rn)").foregroundStyle(Palette.accent)
+             + Text(" 个新词").foregroundStyle(Palette.txt))
+                .font(Typo.title)
+        } else if rv > 0 {
+            (Text("今天复习 ").foregroundStyle(Palette.txt)
+             + Text("\(rv)").foregroundStyle(Palette.teal)
+             + Text(" 个词").foregroundStyle(Palette.txt))
+                .font(Typo.title)
+        } else {
+            Text("今天的任务完成了")
+                .font(Typo.title)
+                .foregroundStyle(Palette.ok)
+        }
+    }
+
+    /// 主任务卡里的队列小块：图标 + 大数字（带单位）+ 标签 + 一行解释。
+    private func queueBlock(icon: String, color: Color, n: Int,
+                            title: String, note: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(color.opacity(0.15)))
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text("\(n)")
+                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.txt)
+                    .monospacedDigit()
+                Text("词").font(Typo.caption.weight(.semibold)).foregroundStyle(Palette.txt3)
+            }
+            Text(title).font(Typo.caption.weight(.semibold)).foregroundStyle(Palette.txt2)
+            Text(note).font(Typo.caption2).foregroundStyle(Palette.txt3)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .fill(Palette.ink700.opacity(0.92))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .strokeBorder(Palette.line, lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title) \(n) 词，\(note)")
+    }
+
+    // MARK: - 今日数据
+
+    private func statsSection(done: Int, accText: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Eyebrow("今日数据")
+            HStack(spacing: 10) {
+                StatTile("\(done)", "今日已学", color: Palette.teal,
+                         icon: "checkmark.circle.fill", unit: "词")
+                StatTile(accText, "今日正确率", color: Palette.accent,
+                         icon: "target", unit: accText == "—" ? nil : "%")
+                StatTile("\(model.progress.streak.count)", "连续打卡", color: Palette.orange,
+                         icon: "flame.fill", unit: "天")
+            }
+        }
+    }
+
+    // MARK: - 当前词书
+
+    private func bookSection(_ book: Book, learned: Int, accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Eyebrow("当前词书")
+                Spacer()
+                Text("全 App 累计学过 \(model.progress.cards.count) 词")
+                    .font(Typo.caption2).foregroundStyle(Palette.txt3)
+            }
+            Button {
+                model.selectedTab = .books
+                model.detailBook = book.id
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        Text(String(book.title.prefix(1)))
+                            .font(Typo.headline).foregroundStyle(Palette.inkOnAccent)
+                            .frame(width: 34, height: 34)
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(accent))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(book.title).font(Typo.headline).foregroundStyle(Palette.txt)
+                            Text("\(book.wordCount) 词 · \(book.unitCount) 单元 · 已学 \(learned)")
+                                .font(Typo.caption).foregroundStyle(Palette.txt3)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.bold)).foregroundStyle(Palette.txt3)
+                    }
+                    ProgressBar(book.wordCount > 0 ? Double(learned) / Double(book.wordCount) : 0,
+                                color: accent, height: 6)
+                }
+                .padding(14)
+                .glassPanel(radius: Metrics.cardRadius, tint: Palette.ink700)
+            }
+            .buttonStyle(.plain)
+            .pressable()
+            .accessibilityLabel("\(book.title)，共 \(book.wordCount) 词，已学 \(learned)")
+        }
     }
 
     private func ctaSubtitle(plan: SessionPlan, total: Int) -> String {
@@ -72,126 +276,16 @@ struct HomeView: View {
         return "自由复习 \(plan.rounds) 局 · 不占今日额度"
     }
 
-    private func hero(plan: SessionPlan, total: Int, pct: Double, accent: Color,
-                      bookTitle: String, mastered: Int) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                headline(total: total)
-                HStack(spacing: 6) {
-                    Chip(bookTitle, color: accent, filled: true)
-                    Text("已掌握 \(mastered)")
-                        .font(Typo.caption).foregroundStyle(Palette.txt3)
-                }
-                HStack(spacing: 5) {
-                    Image(systemName: "flame.fill")
-                        .font(.caption).foregroundStyle(Palette.orange)
-                    Text("连续 \(model.progress.streak.count) 天")
-                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Palette.txt2)
-                }
-            }
-            Spacer(minLength: 4)
-            ProgressRing(pct, color: accent)
-                .frame(width: 88, height: 88)
-        }
-        .padding(18)
-        .glassPanel(tint: Palette.ink700)
-    }
-
-    @ViewBuilder
-    private func headline(total: Int) -> some View {
-        let ctx = model.queueContext()
-        let words = model.lexicon.words(model.progress.activeBook)
-        let rn = min(ctx.remainingNew, SessionPlanner.newWords(words, book: model.progress.activeBook, ctx: ctx).count)
-        let rv = min(ctx.remainingReview, SessionPlanner.dueWords(words, book: model.progress.activeBook, ctx: ctx).count)
-        if rn > 0 {
-            (Text("今天背 ").font(Typo.title).foregroundStyle(Palette.txt)
-             + Text("\(rn)").font(Typo.title).foregroundStyle(Palette.accent)
-             + Text(" 个新词").font(Typo.title).foregroundStyle(Palette.txt))
-        } else if rv > 0 {
-            (Text("今天复习 ").font(Typo.title).foregroundStyle(Palette.txt)
-             + Text("\(rv)").font(Typo.title).foregroundStyle(Palette.teal)
-             + Text(" 个词").font(Typo.title).foregroundStyle(Palette.txt))
-        } else {
-            Text("今天的任务完成了").font(Typo.title).foregroundStyle(Palette.ok)
-        }
-    }
-
-    private func queueSection(rn: Int, rv: Int, fresh: Int, due: Int,
-                              learned: Int, bookTitle: String, accent: Color) -> some View {
-        VStack(spacing: 10) {
-            queueRow(icon: "sparkles", color: accent, n: rn, title: "新词",
-                     detail: fresh > 0
-                        ? "从\(bookTitle)第 \(learned / 20 + 1) 单元开始 · 全书还剩 \(fresh) 个新词"
-                        : "这本词书的新词都学过了")
-            queueRow(icon: "arrow.triangle.2.circlepath", color: Palette.teal, n: rv, title: "复习",
-                     detail: due > 0
-                        ? (rv < due
-                            ? "共 \(due) 词到期，今日上限 \(model.progress.settings.dailyReview)，其余顺延"
-                            : "\(due) 个词到了最佳复习时机")
-                        : "今天还没有到期的词")
-        }
-    }
-
-    private func queueRow(icon: String, color: Color, n: Int, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(color.opacity(0.15)))
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(title).font(Typo.headline).foregroundStyle(Palette.txt)
-                    Text("\(n)").font(Typo.headline.monospacedDigit()).foregroundStyle(color)
-                }
-                Text(detail).font(Typo.caption).foregroundStyle(Palette.txt3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .glassPanel(radius: Metrics.cardRadius, tint: Palette.ink700)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func bookCard(_ book: Book, learned: Int, accent: Color) -> some View {
-        Button {
-            model.selectedTab = .books
-            model.detailBook = book.id
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Text(String(book.title.prefix(1)))
-                        .font(Typo.headline).foregroundStyle(Palette.inkOnAccent)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(accent))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(book.title) · \(book.subtitle)")
-                            .font(Typo.headline).foregroundStyle(Palette.txt)
-                        Text("\(book.wordCount) 词 · \(book.unitCount) 单元 · 已学 \(learned)")
-                            .font(Typo.caption).foregroundStyle(Palette.txt3)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold)).foregroundStyle(Palette.txt3)
-                }
-                ProgressBar(book.wordCount > 0 ? Double(learned) / Double(book.wordCount) : 0,
-                            color: accent, height: 6)
-            }
-            .padding(14)
-            .glassPanel(radius: Metrics.cardRadius, tint: Palette.ink700)
-        }
-        .pressable()
-    }
+    // MARK: - 新手指引
 
     private var howToPlay: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            SectionTitle("第一次来？", trailing: "一局约 1 分钟")
+        VStack(alignment: .leading, spacing: 12) {
+            Eyebrow("第一次来？")
             step(1, "先点左边的英文卡", "点整张卡就会朗读，不用找喇叭按钮")
             step(2, "再点右边对应的中文", "两列顺序分别打乱，位置不是线索")
             step(3, "答对即配对，答错也不惩罚", "不扣心心、不限次数，只断连击")
         }
-        .padding(15)
+        .padding(16)
         .glassPanel(tint: Palette.ink700)
     }
 
@@ -214,16 +308,5 @@ struct HomeView: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var streakNote: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "flame.fill").foregroundStyle(Palette.orange)
-            Text("已连续学习 \(model.progress.streak.count) 天，最长 \(model.progress.streak.best) 天。别断。")
-                .font(Typo.footnote).foregroundStyle(Palette.txt2)
-            Spacer()
-        }
-        .padding(12)
-        .glassPanel(radius: Metrics.chipRadius, tint: Palette.ink700)
     }
 }

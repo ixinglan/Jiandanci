@@ -11,14 +11,22 @@ struct MatchView: View {
         if let s = model.session {
             GeometryReader { geo in
                 let cardH = cardHeight(available: geo.size.height)
+                // 网格高度固定，把剩余空间按 4:6 分给网格上/下——
+                // 网格中心略低于屏幕中心，主要点击区落在拇指热区，而不是堆在顶部。
+                let gridH = cardH * 5 + 4 * 8
+                let slack = max(0, geo.size.height - gridH - MatchView.headerH - MatchView.footerH)
+                let topPad = max(8, slack * 0.40)
+                let bottomPad = max(8, slack * 0.60)
                 // 宽屏（iPad / 横屏）上限 560pt，避免卡片被拉成横条。
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     VStack(spacing: 0) {
                         header(s)
                             .padding(.horizontal, Metrics.gutter)
-                            .padding(.top, 6)
-                            .padding(.bottom, 12)
+                            .padding(.top, 10)
+                            .padding(.bottom, 8)
+
+                        Spacer(minLength: 0).frame(height: topPad)
 
                         HStack(alignment: .top, spacing: 10) {
                             column(s.leftOrder, side: .en, s: s, cardH: cardH)
@@ -29,7 +37,7 @@ struct MatchView: View {
                         // 其余页面仍完整跟随 Dynamic Type。
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 0).frame(height: bottomPad)
                         footer(s)
                             .padding(.horizontal, Metrics.gutter)
                             .padding(.bottom, 10)
@@ -46,9 +54,14 @@ struct MatchView: View {
         }
     }
 
+    /// 头部/底部的估算高度，用于计算网格上下留白。
+    static let headerH: CGFloat = 86
+    static let footerH: CGFloat = 118
+
     /// 5 行卡片必须在 SE3 这类小屏上完整可见，不能靠滚动。
+    /// reserved 含头/底与上下最小留白（各 8pt）。
     private func cardHeight(available: CGFloat) -> CGFloat {
-        let reserved: CGFloat = 190   // 头部 + 底部 + 间距
+        let reserved: CGFloat = Self.headerH + Self.footerH + 16
         let h = (available - reserved - 4 * 8) / 5
         return clamp(h, 52, Metrics.cardMaxHeight)
     }
@@ -247,7 +260,7 @@ struct MatchView: View {
                     .font(Typo.caption.monospacedDigit())
                     .foregroundStyle(Palette.txt3)
                 Spacer()
-                if s.free { Chip("自由复习", color: Palette.violet) }
+                if s.free { Chip("自由复习", color: Palette.teal) }
             }
             HStack(spacing: 10) {
                 Button {

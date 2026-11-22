@@ -41,7 +41,7 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("外观")
+            Eyebrow("外观")
             VStack(alignment: .leading, spacing: 9) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("主题")
@@ -64,7 +64,7 @@ struct SettingsView: View {
 
     private var speechSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("发音")
+            Eyebrow("发音")
             VStack(spacing: 0) {
                 SettingsRow("发音口音", detail: "全局统一，词卡与配对局都生效") {
                     AccentSegmented(value: model.settings.accent, onChange: setAccent)
@@ -217,7 +217,7 @@ struct SettingsView: View {
 
     private var planSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("学习计划")
+            Eyebrow("学习计划")
             VStack(spacing: 0) {
                 SettingsRow("每日新词", detail: "到期复习优先，剩余配额给新词") {
                     StepControl(value: model.settings.dailyNew, canDecrease: model.settings.dailyNew > 5,
@@ -245,7 +245,7 @@ struct SettingsView: View {
 
     private var dataSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("数据")
+            Eyebrow("数据")
             VStack(spacing: 0) {
                 actionRow(title: "内容体检",
                           detail: "用管线同一套算法随机构局，检查同屏歧义",
@@ -308,7 +308,7 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle("关于")
+            Eyebrow("关于")
             VStack(alignment: .leading, spacing: 8) {
                 Text("简单词 · 1.0")
                     .font(Typo.headline)

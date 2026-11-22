@@ -116,7 +116,12 @@ struct BookDetailView: View {
                         Task { await model.startSession(book: bookID) }
                     }
 
-                    SectionTitle("单元", trailing: "\(b.unitCount) 个 · 点单元直接开练")
+                    HStack {
+                        Eyebrow("单元")
+                        Spacer()
+                        Text("\(b.unitCount) 个 · 点单元直接开练")
+                            .font(Typo.caption2).foregroundStyle(Palette.txt3)
+                    }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 5),
                               spacing: 9) {
                         ForEach(0..<b.unitCount, id: \.self) { u in
@@ -193,9 +198,12 @@ struct BookDetailView: View {
             Text(b.blurb).font(Typo.footnote).foregroundStyle(Palette.txt2)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                StatTile("\(b.wordCount)", "总词数", color: accent)
-                StatTile("\(learned)", "已学", color: Palette.teal)
-                StatTile("\(mastered)", "掌握", color: Palette.ok)
+                StatTile("\(b.wordCount)", "总词数", color: accent,
+                         icon: "books.vertical.fill", unit: "词")
+                StatTile("\(learned)", "已学", color: Palette.teal,
+                         icon: "bookmark.fill", unit: "词")
+                StatTile("\(mastered)", "掌握", color: Palette.ok,
+                         icon: "checkmark.seal.fill", unit: "词")
             }
         }
         .padding(15)
