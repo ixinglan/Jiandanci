@@ -10,8 +10,7 @@ struct SettingsView: View {
     @State private var rateDraft: Double = 0.85
     @State private var showAudit = false
     @State private var exportFile: ExportFile?
-    @State private var resetArmed = false
-    @State private var resetTask: Task<Void, Never>?
+    @State private var showResetConfirm = false
     @State private var showBootLog = false
 
     var body: some View {
@@ -22,6 +21,12 @@ struct SettingsView: View {
             dataSection
             aboutSection
         }
+        .sheet(isPresented: $showResetConfirm) {
+            ResetConfirmSheet()
+                .environment(model)
+                .presentationDetents([.fraction(0.72)])
+                .presentationDragIndicator(.visible)
+        }
         .onAppear { rateDraft = model.settings.rate }
         .sheet(isPresented: $showAudit) {
             ContentAuditSheet()
@@ -30,10 +35,6 @@ struct SettingsView: View {
         }
         .sheet(item: $exportFile) { file in
             ShareSheet(items: [file.url])
-        }
-        .onDisappear {
-            resetTask?.cancel()
-            resetArmed = false
         }
     }
 
@@ -126,49 +127,84 @@ struct SettingsView: View {
     }
 
     private var voiceStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    voiceChip(nil, title: "自动", subtitle: voiceList.isEmpty ? "无可用音色" : "推荐")
-                    ForEach(voiceList.indices, id: \.self) { index in
-                        let voice = voiceList[index]
-                        voiceChip(voice, title: model.speech.info(voice).base,
-                                  subtitle: subtitle(for: voice, index: index))
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            if voiceList.isEmpty {
+                Text("这台手机上还没检测到英语音色，按下面的步骤下载后会自动出现在这里。")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.txt3)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                voiceGroup("自动", voices: [nil])
+                ForEach(genderGroups, id: \.0) { group in
+                    voiceGroup(group.0, voices: group.1)
                 }
-                .padding(.vertical, 2)
             }
-            Text(voiceNote)
-                .font(Typo.caption)
-                .foregroundStyle(Palette.txt3)
-                .fixedSize(horizontal: false, vertical: true)
+            downloadHint
         }
         .padding(.vertical, 11)
     }
 
-    private func subtitle(for voice: AVSpeechSynthesisVoice, index: Int) -> String {
-        let info = model.speech.info(voice)
-        let quality = info.quality == "标准" ? "" : " · \(info.quality)"
-        return (index == 0 ? "★ 推荐" : info.language.uppercased()) + quality
+    /// 女声 / 男声分组，组内按自然度排序，每组第一名标「推荐」。
+    private var genderGroups: [(String, [AVSpeechSynthesisVoice?])] {
+        let groups = ["女声", "男声", "其他"]
+        return groups.map { g in
+            (g, voiceList.filter { SpeechService.genderLabel($0) == g }.map { Optional($0) })
+        }.filter { !$0.1.isEmpty }
     }
 
-    private func voiceChip(_ voice: AVSpeechSynthesisVoice?, title: String, subtitle: String) -> some View {
+    private func voiceGroup(_ title: String, voices: [AVSpeechSynthesisVoice?]) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.2)
+                .foregroundStyle(Palette.txt3)
+            FlexChips {
+                ForEach(voices.indices, id: \.self) { i in
+                    let v = voices[i]
+                    voiceChip(v, title: v.map { model.speech.info($0).base } ?? "自动推荐",
+                              subtitle: chipSubtitle(v, index: i),
+                              recommended: title != "自动" && i == 0)
+                }
+            }
+        }
+    }
+
+    private func chipSubtitle(_ voice: AVSpeechSynthesisVoice?, index: Int) -> String {
+        guard let voice else { return "系统选最优" }
+        let info = model.speech.info(voice)
+        return info.quality == "标准" ? "标准音质" : "\(info.quality)音质"
+    }
+
+    private func voiceChip(_ voice: AVSpeechSynthesisVoice?, title: String,
+                           subtitle: String, recommended: Bool) -> some View {
         let selected = voice == nil ? savedVoiceID == nil : savedVoiceID == voice?.identifier
         return Button {
             selectVoice(voice)
         } label: {
-            VStack(spacing: 1) {
-                Text(title)
-                    .font(Typo.caption.weight(.semibold))
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.system(size: 9, weight: .medium))
-                    .opacity(0.75)
-                    .lineLimit(1)
+            HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text(title)
+                            .font(Typo.caption.weight(.semibold))
+                            .lineLimit(1)
+                        if recommended {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(selected ? Palette.inkOnAccent.opacity(0.85) : Palette.ok)
+                        }
+                    }
+                    Text(subtitle)
+                        .font(.system(size: 9, weight: .medium))
+                        .opacity(0.78)
+                        .lineLimit(1)
+                }
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: 13))
+                    .opacity(selected ? 1 : 0.55)
             }
             .foregroundStyle(selected ? Palette.inkOnAccent : Palette.txt2)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(selected ? Palette.accent : Palette.ink600)
@@ -179,8 +215,31 @@ struct SettingsView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("音色 \(title)，\(subtitle)")
+        .accessibilityLabel("音色 \(title)，\(subtitle)，点按试听并选用")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// 离线 App 不能代用户下载音色，只能把系统设置路径讲清楚。
+    private var downloadHint: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Palette.teal)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("想要更像真人的发音？")
+                    .font(Typo.caption.weight(.semibold))
+                    .foregroundStyle(Palette.txt2)
+                Text("到系统「设置 → 辅助功能 → 朗读内容 → 声音」里下载英语的「增强」或「高级」音色，回到本页会自动出现，选好后点一下就能试听。")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.txt3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+            .fill(Palette.teal.opacity(0.10)))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+            .strokeBorder(Palette.teal.opacity(0.3), lineWidth: 1))
     }
 
     private var rateRow: some View {
@@ -219,20 +278,20 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Eyebrow("学习计划")
             VStack(spacing: 0) {
-                SettingsRow("每日新词", detail: "到期复习优先，剩余配额给新词") {
+                SettingsRow("每日新词", detail: "先安排到期复习，再学新词") {
                     StepControl(value: model.settings.dailyNew, canDecrease: model.settings.dailyNew > 5,
                                 canIncrease: model.settings.dailyNew < 50,
                                 decrease: { changeDailyNew(-5) }, increase: { changeDailyNew(5) })
                 }
                 divider
-                SettingsRow("每日复习上限", detail: "超出部分自动顺延，不堆积成山") {
+                SettingsRow("每日复习上限", detail: "当天做不完的自动往后排") {
                     StepControl(value: model.settings.dailyReview,
                                 canDecrease: model.settings.dailyReview > 10,
                                 canIncrease: model.settings.dailyReview < 200,
                                 decrease: { changeDailyReview(-10) }, increase: { changeDailyReview(10) })
                 }
                 divider
-                SettingsRow("答错惩罚", detail: "不扣心心、不限次数：断连击 + 记 Again + 稍后重考") {
+                SettingsRow("答错惩罚", detail: "答错不扣分、不限次数，只会中断连击，并安排稍后重考") {
                     Chip("畅学模式", color: Palette.ok)
                 }
             }
@@ -248,14 +307,14 @@ struct SettingsView: View {
             Eyebrow("数据")
             VStack(spacing: 0) {
                 actionRow(title: "内容体检",
-                          detail: "用管线同一套算法随机构局，检查同屏歧义",
+                          detail: "随机模拟 3000 局配对，检查有没有容易混淆的选项",
                           icon: "checkmark.shield",
                           tint: Palette.txt2) {
                     showAudit = true
                 }
                 divider
                 actionRow(title: "导出学习记录",
-                          detail: "生成 JSON 并通过系统面板分享（V1 无云同步）",
+                          detail: "生成 JSON 文件，用系统分享面板导出",
                           icon: "square.and.arrow.up",
                           tint: Palette.txt2) {
                     export()
@@ -282,26 +341,17 @@ struct SettingsView: View {
 
     private var resetRow: some View {
         Button {
-            resetTapped()
+            showResetConfirm = true
         } label: {
-            SettingsRow(resetArmed ? "再点一次，确认清空" : "重置学习进度",
-                        detail: resetArmed ? "此操作不可撤销 · 3 秒后自动取消"
-                                           : "清空卡片状态、复习日志与连胜，保留设置") {
+            SettingsRow("重置学习进度",
+                        detail: "清空记忆卡、生词本与打卡记录，保留当前设置") {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.danger)
             }
-            .overlay(alignment: .leading) {
-                if resetArmed {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Palette.danger)
-                        .frame(width: 3)
-                        .padding(.vertical, 8)
-                        .offset(x: -10)
-                }
-            }
         }
         .buttonStyle(.plain)
+        .accessibilityHint("打开确认弹窗，不会立即删除")
     }
 
     // MARK: - 关于
@@ -368,7 +418,7 @@ struct SettingsView: View {
 
     private var accentNorm: String { SpeechService.normLang(model.settings.accent) }
 
-    private var voiceList: [AVSpeechSynthesisVoice] { model.speech.ranked(accentNorm) }
+    private var voiceList: [AVSpeechSynthesisVoice] { model.speech.uniqueRanked(accentNorm) }
 
     private var savedVoiceID: String? {
         guard let id = model.settings.voice[accentNorm],
@@ -384,18 +434,6 @@ struct SettingsView: View {
         let info = model.speech.info(voice)
         let suffix = savedVoiceID == nil ? " · 自动优选" : ""
         return "\(info.base) · \(info.quality) · \(info.language.uppercased())\(suffix)"
-    }
-
-    private var voiceNote: String {
-        if !model.speech.loaded { return "正在读取系统语音…" }
-        if voiceList.isEmpty {
-            return "本机没有可用的英语音色，发音功能已降级。可在「设置 → 辅助功能 → 朗读内容 → 声音」下载英文语音，也可在系统语言设置中添加英语。"
-        }
-        let blocked = model.speech.noveltyCount
-        let base = blocked > 0
-            ? "已屏蔽 \(blocked) 个系统特效音色，只保留自然人声。"
-            : "本机 \(voiceList.count) 个可用英语音色，按自然度排序。"
-        return base + " 点芯片即时试听；想更接近真人，可在系统设置里下载「增强」版音色。"
     }
 
     // MARK: - 动作
@@ -455,26 +493,6 @@ struct SettingsView: View {
             } else {
                 model.toast("导出失败，请展开启动自检查看原因", .bad)
             }
-        }
-    }
-
-    private func resetTapped() {
-        if resetArmed {
-            resetTask?.cancel()
-            resetArmed = false
-            Task {
-                await model.resetAll()
-                model.toast("进度已重置", .ok)
-            }
-            return
-        }
-        resetArmed = true
-        model.toast("再点一次确认清空进度", .bad)
-        resetTask?.cancel()
-        resetTask = Task {
-            try? await Task.sleep(nanoseconds: 3_200_000_000)
-            guard !Task.isCancelled else { return }
-            resetArmed = false
         }
     }
 }
@@ -621,6 +639,110 @@ struct ExportFile: Identifiable {
     let url: URL
 }
 
+// MARK: - 重置确认（防误触）
+
+/// 重置学习进度的二次确认弹窗。
+/// 设计原则：默认安全——确认按钮先禁用 3 秒并显示倒计时，
+/// 用户必须读完清单、主动点红色按钮才会真正删除；取消按钮始终在最顺手的位置。
+struct ResetConfirmSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var countdown = 3
+    @State private var resetting = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Palette.danger)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Palette.danger.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("清空全部学习记录？").font(Typo.title).foregroundStyle(Palette.txt)
+                    Text("此操作不可撤销").font(Typo.footnote).foregroundStyle(Palette.danger)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 9) {
+                label("将永久删除", color: Palette.danger, icon: "trash.fill")
+                bullet("每个单词的记忆状态和复习安排")
+                bullet("生词本里收藏的单词")
+                bullet("连续打卡、每日统计和所有学习记录")
+                label("会保留", color: Palette.ok, icon: "checkmark.circle.fill")
+                bullet("发音、主题、每日学习额度等设置")
+            }
+
+            Text("建议先在本页用「导出学习记录」存一份备份，再执行重置。")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.txt3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 10) {
+                Button {
+                    Task {
+                        resetting = true
+                        await model.resetAll()
+                        model.toast("学习记录已清空", .ok)
+                        dismiss()
+                    }
+                } label: {
+                    Text(countdown > 0 ? "请先阅读 \(countdown) 秒" : "我确认清空，不可恢复")
+                        .font(Typo.headline)
+                        .foregroundStyle(Palette.inkOnAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                                .fill(countdown > 0 ? Palette.ink400 : Palette.danger)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(countdown > 0 || resetting)
+
+                Button {
+                    dismiss()
+                } label: {
+                    Text("取消，保留记录")
+                        .font(Typo.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.txt2)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.plain)
+                .disabled(resetting)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.ink900.ignoresSafeArea())
+        .task {
+            // 弹窗出现后才开始倒计时；离开页面 task 自动取消，不会残留计时器。
+            while countdown > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                countdown -= 1
+            }
+        }
+    }
+
+    private func label(_ text: String, color: Color, icon: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+            Text(text).font(Typo.caption.weight(.bold))
+        }
+        .foregroundStyle(color)
+        .padding(.top, 2)
+    }
+
+    private func bullet(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Circle().fill(Palette.txt3).frame(width: 4, height: 4).padding(.top, 7)
+            Text(text).font(Typo.footnote).foregroundStyle(Palette.txt2)
+        }
+    }
+}
+
 // MARK: - 内容体检
 
 struct ContentAuditSheet: View {
@@ -633,7 +755,7 @@ struct ContentAuditSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("用与内容管线完全相同的冲突判定，从各词书的真实学习窗口随机构局，逐对检查「两个中文选项是否都能匹配同一个单词」。")
+                    Text("随机模拟 3000 局配对，检查每一局里会不会出现两个中文都能对应同一个单词的情况。")
                         .font(Typo.footnote)
                         .foregroundStyle(Palette.txt2)
                         .fixedSize(horizontal: false, vertical: true)

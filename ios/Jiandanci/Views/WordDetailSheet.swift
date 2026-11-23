@@ -104,7 +104,7 @@ struct WordDetailSheet: View {
 
     private var senseBox: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("主释义 · 用于配对")
+            Text("主要释义")
                 .font(Typo.caption.weight(.semibold))
                 .foregroundStyle(Palette.txt3)
             Text(word.sense)

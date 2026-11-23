@@ -288,9 +288,6 @@ struct MatchView: View {
                 }
                 .pressable()
             }
-            Text("先点左边英文，再点右边中文 · 点英文卡即发音")
-                .font(Typo.caption2)
-                .foregroundStyle(Palette.txt3)
         }
     }
 

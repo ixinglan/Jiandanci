@@ -321,7 +321,7 @@ extension AppModel {
     }
 
     public func skipRound() async {
-        guard var s = session else { return }
+        guard let s = session else { return }
         let round = s.round
         for w in round where s.ratings[keyOf(s.book, w.term)] == nil {
             await applyRating(book: s.book, term: w.term, rating: .hard, elapsed: 0)

@@ -54,9 +54,6 @@ struct ProgressView: View {
                     Text("还没有学习记录，去「今日」开始第一局。")
                         .font(Typo.footnote).foregroundStyle(Palette.txt3)
                 } else {
-                    Text("共 \(cards.count) 张记忆卡：生疏 \(counts[0]) · 在学 \(counts[1]) · 熟悉 \(counts[2]) · 掌握 \(counts[3])。复习间隔达到 21 天即判为「掌握」。")
-                        .font(Typo.caption).foregroundStyle(Palette.txt3)
-                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         ForEach(0..<4, id: \.self) { i in
                             HStack(spacing: 4) {
@@ -66,6 +63,7 @@ struct ProgressView: View {
                             }
                         }
                     }
+                    masteryExplainer
                 }
             }
             .padding(15)
@@ -106,6 +104,29 @@ struct ProgressView: View {
         var out = [0, 0, 0, 0]
         for c in cards { out[clamp(c.state, 0, 3)] += 1 }
         return out
+    }
+
+    /// 把 FSRS 的 state/stability 规则翻译给用户：不讲算法，只讲「什么情况算掌握」。
+    private var masteryExplainer: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "questionmark.circle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.ok)
+                Text("怎么才算「掌握」？")
+                    .font(Typo.caption.weight(.bold))
+                    .foregroundStyle(Palette.txt2)
+            }
+            Text("一个词连续答对几次后，系统会把它的下次复习排到 21 天以后——隔这么久你还认得，就算掌握了。中途答错会掉回「生疏」，重新安排复习。")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.txt3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+            .fill(Palette.ok.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+            .strokeBorder(Palette.ok.opacity(0.25), lineWidth: 1))
     }
 
     private var weekChart: some View {

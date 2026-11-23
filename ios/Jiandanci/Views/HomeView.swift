@@ -6,6 +6,7 @@ import SwiftUI
 /// CTA 的局数直接问 `SessionPlanner.plan`，绝不自己再算一遍。
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @State private var showCalendar = false
 
     var body: some View {
         let book = model.activeBook
@@ -50,6 +51,12 @@ struct HomeView: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.ink900.ignoresSafeArea())
+        .sheet(isPresented: $showCalendar) {
+            StreakCalendarSheet()
+                .environment(model)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(
                 total > 0 ? "开始今天的学习" : (learned > 0 ? "自由复习一轮" : "开始学习"),
@@ -81,22 +88,34 @@ struct HomeView: View {
                     .font(Typo.footnote).foregroundStyle(Palette.txt3)
             }
             Spacer(minLength: 12)
-            if model.progress.streak.count > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.orange)
-                    Text("\(model.progress.streak.count) 天")
-                        .font(Typo.callout.weight(.bold).monospacedDigit())
-                        .foregroundStyle(Palette.txt)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Capsule().fill(Palette.orange.opacity(0.14)))
-                .overlay(Capsule().strokeBorder(Palette.orange.opacity(0.35), lineWidth: 1))
-                .accessibilityLabel("连续打卡 \(model.progress.streak.count) 天")
-            }
+            streakButton
         }
+    }
+
+    /// 连胜徽章本身就是日历入口：点一下看整月打卡和断档。
+    private var streakButton: some View {
+        let count = model.progress.streak.count
+        return Button {
+            showCalendar = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: count > 0 ? "flame.fill" : "calendar")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(count > 0 ? Palette.orange : Palette.txt3)
+                Text(count > 0 ? "\(count) 天" : "打卡")
+                    .font(Typo.callout.weight(.bold).monospacedDigit())
+                    .foregroundStyle(Palette.txt)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Palette.txt3)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Capsule().fill(Palette.orange.opacity(count > 0 ? 0.14 : 0.08)))
+            .overlay(Capsule().strokeBorder(Palette.orange.opacity(count > 0 ? 0.35 : 0.18), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("连续打卡 \(count) 天，点开查看月度日历")
     }
 
     static var dateLine: String {
@@ -137,13 +156,25 @@ struct HomeView: View {
 
             HStack(spacing: 10) {
                 queueBlock(icon: "sparkles", color: accent, n: rn,
-                           title: "新词待学",
-                           note: rn > 0 ? "从第 \(learned / 20 + 1) 单元开始" : "今日无新词")
+                           title: "新词",
+                           note: rn > 0 ? "第一次学，从第 \(learned / 20 + 1) 单元开始" : "今天没有新词")
                 queueBlock(icon: "arrow.triangle.2.circlepath", color: Palette.teal, n: rv,
-                           title: "到期复习",
+                           title: "复习",
                            note: rv > 0
-                               ? (rv < dueTotal ? "共 \(dueTotal) 词到期" : "到期词今天可全部复习")
-                               : "暂无到期词")
+                               ? (rv < dueTotal ? "还有 \(dueTotal) 词等复习" : "今天可以全部复习完")
+                               : "没有需要复习的词")
+            }
+
+            if learned > 0 {
+                HStack(alignment: .top, spacing: 7) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.teal)
+                    Text("复习不是重新学：学过的词快到遗忘时间时会自动回来，再配对一遍就能记得更牢。")
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.txt3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(18)
@@ -234,7 +265,7 @@ struct HomeView: View {
             HStack {
                 Eyebrow("当前词书")
                 Spacer()
-                Text("全 App 累计学过 \(model.progress.cards.count) 词")
+                Text("累计学过 \(model.progress.cards.count) 词（全部词书）")
                     .font(Typo.caption2).foregroundStyle(Palette.txt3)
             }
             Button {

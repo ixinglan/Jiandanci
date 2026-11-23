@@ -146,6 +146,41 @@ public final class SpeechService: NSObject {
             .map(\.v)
     }
 
+    /// 展示用列表：同一个人物（同语言 + 同名字）只留音质最好的一个版本，
+    /// 避免列表里出现三排 "Samantha"（标准/增强/高级各一条）。
+    public func uniqueRanked(_ lang: String? = nil) -> [AVSpeechSynthesisVoice] {
+        var best: [String: AVSpeechSynthesisVoice] = [:]
+        for v in ranked(lang) {
+            let key = Self.normLang(v.language) + "|" + Self.baseName(v).lowercased()
+            if let cur = best[key], Self.qualityRank(cur) >= Self.qualityRank(v) { continue }
+            best[key] = v
+        }
+        return best.values.sorted { lhs, rhs in
+            let sl = Self.score(lhs, lang: Self.normLang(lang ?? accent))
+            let sr = Self.score(rhs, lang: Self.normLang(lang ?? accent))
+            if sl != sr { return sl > sr }
+            if lhs.gender != rhs.gender { return lhs.gender.rawValue < rhs.gender.rawValue }
+            return Self.baseName(lhs) < Self.baseName(rhs)
+        }
+    }
+
+    private static func qualityRank(_ v: AVSpeechSynthesisVoice) -> Int {
+        switch v.quality {
+        case .premium: return 3
+        case .enhanced: return 2
+        default: return 1
+        }
+    }
+
+    /// 设置页分组用：女声 / 男声 / 其他。
+    public static func genderLabel(_ v: AVSpeechSynthesisVoice) -> String {
+        switch v.gender {
+        case .female: return "女声"
+        case .male: return "男声"
+        default: return "其他"
+        }
+    }
+
     public func pick(_ lang: String? = nil) -> AVSpeechSynthesisVoice? {
         let want = Self.normLang(lang ?? accent)
         if let id = savedVoice[want], let v = voices.first(where: { $0.identifier == id }), !Self.isNovelty(v) {
@@ -165,6 +200,7 @@ public final class SpeechService: NSObject {
         public var base: String
         public var language: String
         public var quality: String
+        public var gender: String
         public var score: Int
     }
 
@@ -176,7 +212,7 @@ public final class SpeechService: NSObject {
         default: q = "标准"
         }
         return VoiceInfo(identifier: v.identifier, name: v.name, base: Self.baseName(v),
-                         language: v.language, quality: q,
+                         language: v.language, quality: q, gender: Self.genderLabel(v),
                          score: Self.score(v, lang: Self.normLang(v.language)))
     }
 
