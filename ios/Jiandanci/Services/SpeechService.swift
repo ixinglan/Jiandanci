@@ -31,9 +31,10 @@ public final class SpeechService: NSObject {
 
     /// 设置页只展示少量精选角色，避免一长串芯片把用户淹没。
     /// 顺序即推荐顺序；每个角色只取本机已安装的最高音质版本。
+    /// 前两位是系统 Siri 自然音色（实测在第三方 App 可用且最自然），第三位为经典兜底。
     static let curatedNames: [String: [String]] = [
-        "en-us": ["ava", "aaron", "samantha"],
-        "en-gb": ["serena", "daniel", "kate"],
+        "en-us": ["nicky", "aaron", "samantha"],
+        "en-gb": ["martha", "arthur", "serena"],
     ]
 
     /// 精选列表最多展示几个角色（不含「自动推荐」）。
@@ -139,6 +140,9 @@ public final class SpeechService: NSObject {
         case .enhanced: s += 225
         default: break
         }
+        // Siri 自然音色（com.apple.ttsbundle.siri_*）即使是标准档，
+        // 听感也明显优于老式 compact 音色，给一个固定加权。
+        if Self.isSiriBundle(v) { s += 120 }
         let n = baseName(v).lowercased()
         let prefs = voicePref[want] ?? voicePref["en-us"] ?? []
         if let i = prefs.firstIndex(where: { n == $0 || n.hasPrefix($0 + " ") }) {

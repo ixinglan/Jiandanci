@@ -227,7 +227,7 @@ struct SettingsView: View {
     }
 
     /// 离线 App 不能代用户下载音色，只能把系统设置路径讲清楚。
-    /// 关键：Siri 专用声音与「朗读内容」的可下载音色是两套东西。
+    /// 下载后是否对本 App 可见，以「音色诊断」里的实际列表为准。
     private var downloadHint: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 9) {
@@ -238,17 +238,17 @@ struct SettingsView: View {
                     Text("想要更像真人的发音？")
                         .font(Typo.caption.weight(.semibold))
                         .foregroundStyle(Palette.txt2)
-                    Text("到系统「设置 → 辅助功能 → 朗读内容 → 声音 → 英语」下载「增强」或「高级」音色，回到本页会自动出现。")
+                    Text("到系统「设置 → 辅助功能 → 朗读内容 → 声音 → 英语」下载「增强」或「高级」音色；带 Siri 标记的自然音色下载后也会出现在这里。")
                         .font(Typo.caption)
                         .foregroundStyle(Palette.txt3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "exclamationmark.bubble.fill")
+                Image(systemName: "stethoscope")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.amber)
-                Text("注意：在「设置 → Siri → Siri 声音」里下载的是 Siri 专用声音，第三方 App 通常读不到。要在本 App 用，请走上面「辅助功能」那条路径。")
+                Text("如果下载后列表没变化，展开下面的「音色诊断」：能看到该声音就说明本 App 可以用；看不到则是系统未向第三方 App 开放该声音。")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.txt3)
                     .fixedSize(horizontal: false, vertical: true)
