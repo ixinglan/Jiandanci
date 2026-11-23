@@ -29,6 +29,16 @@ public final class SpeechService: NSObject {
                   "grandma", "grandpa"],
     ]
 
+    /// 设置页只展示少量精选角色，避免一长串芯片把用户淹没。
+    /// 顺序即推荐顺序；每个角色只取本机已安装的最高音质版本。
+    static let curatedNames: [String: [String]] = [
+        "en-us": ["ava", "aaron", "samantha"],
+        "en-gb": ["serena", "daniel", "kate"],
+    ]
+
+    /// 精选列表最多展示几个角色（不含「自动推荐」）。
+    static let curatedLimit = 3
+
     // MARK: 状态
 
     public private(set) var voices: [AVSpeechSynthesisVoice] = []
@@ -172,6 +182,42 @@ public final class SpeechService: NSObject {
         }
     }
 
+    /// 标识符里带 `siri` 的是系统随 Siri 一起下发的自然音色
+    /// （如 com.apple.ttsbundle.siri_Aaron_en-US_compact），不是特效音，应当展示。
+    public static func isSiriBundle(_ v: AVSpeechSynthesisVoice) -> Bool {
+        v.identifier.lowercased().contains("siri")
+    }
+
+    /// 设置页展示用的精选列表：Siri 自然音色优先，其次按白名单角色取，
+    /// 总数不超过 `curatedLimit`；白名单角色一个都没装时用高分音色兜底。
+    public func curated(_ lang: String? = nil) -> [AVSpeechSynthesisVoice] {
+        let want = Self.normLang(lang ?? accent)
+        let pool = uniqueRanked(want)
+        var pickedIDs: [String] = []
+
+        func add(_ v: AVSpeechSynthesisVoice) {
+            guard pickedIDs.count < Self.curatedLimit,
+                  !pickedIDs.contains(v.identifier) else { return }
+            pickedIDs.append(v.identifier)
+        }
+
+        // 1) 本机已装的 Siri 自然音色（音质通常最好）
+        for v in pool where Self.isSiriBundle(v) { add(v) }
+
+        // 2) 精选白名单角色，按名单顺序、同角色取最高音质（uniqueRanked 已去重）
+        let names = Self.curatedNames[want] ?? Self.curatedNames["en-us"] ?? []
+        for name in names {
+            if let v = pool.first(where: { Self.baseName($0).lowercased() == name }) {
+                add(v)
+            }
+        }
+
+        // 3) 兜底：iOS 26 精简系统后白名单可能全未安装，用评分最高的补足
+        for v in pool { add(v) }
+
+        return pickedIDs.compactMap { id in voices.first { $0.identifier == id } }
+    }
+
     /// 设置页分组用：女声 / 男声 / 其他。
     public static func genderLabel(_ v: AVSpeechSynthesisVoice) -> String {
         switch v.gender {
@@ -186,7 +232,8 @@ public final class SpeechService: NSObject {
         if let id = savedVoice[want], let v = voices.first(where: { $0.identifier == id }), !Self.isNovelty(v) {
             return v
         }
-        return ranked(want).first
+        // 自动优选与设置页展示同一套精选顺序，保证「自动」选到的就是列表里最好的那个
+        return curated(want).first
     }
 
     public var noveltyCount: Int {
@@ -202,6 +249,7 @@ public final class SpeechService: NSObject {
         public var quality: String
         public var gender: String
         public var score: Int
+        public var isSiri: Bool
     }
 
     public func info(_ v: AVSpeechSynthesisVoice) -> VoiceInfo {
@@ -213,7 +261,47 @@ public final class SpeechService: NSObject {
         }
         return VoiceInfo(identifier: v.identifier, name: v.name, base: Self.baseName(v),
                          language: v.language, quality: q, gender: Self.genderLabel(v),
-                         score: Self.score(v, lang: Self.normLang(v.language)))
+                         score: Self.score(v, lang: Self.normLang(v.language)),
+                         isSiri: Self.isSiriBundle(v))
+    }
+
+    /// 诊断行：把系统 `speechVoices()` 的原始信息原样摊开，
+    /// 用来回答「我下载的音色为什么没出现」——是系统没下发，还是被本 App 过滤了。
+    public struct VoiceDiagnostic: Identifiable, Sendable {
+        public let id: String
+        public let title: String
+        public let detail: String
+        public let english: Bool
+        public let excluded: Bool
+    }
+
+    public func diagnostics() -> [VoiceDiagnostic] {
+        let want = Self.normLang(accent)
+        return voices.map { v in
+            let lang = Self.normLang(v.language)
+            let english = lang.hasPrefix("en")
+            let novelty = Self.isNovelty(v)
+            let traits: [String] = [
+                v.voiceTraits.contains(.isNoveltyVoice) ? "特效" : nil,
+                v.voiceTraits.contains(.isPersonalVoice) ? "个人声音" : nil,
+            ].compactMap { $0 }
+            let title = "\(v.name) · \(lang) · \(qualityText(v.quality)) · \(Self.genderLabel(v))"
+                + (Self.isSiriBundle(v) ? " · Siri" : "")
+                + (traits.isEmpty ? "" : " · " + traits.joined(separator: ","))
+            let detail = v.identifier
+                + (english ? " · 评分 \(Self.score(v, lang: want))" : " · 非英语")
+                + (novelty ? " · 已过滤" : "")
+            return VoiceDiagnostic(id: v.identifier, title: title, detail: detail,
+                                   english: english, excluded: novelty || !english)
+        }
+    }
+
+    private func qualityText(_ q: AVSpeechSynthesisVoiceQuality) -> String {
+        switch q {
+        case .premium: return "高级"
+        case .enhanced: return "增强"
+        default: return "标准"
+        }
     }
 
     // MARK: - 朗读

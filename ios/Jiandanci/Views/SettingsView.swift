@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var exportFile: ExportFile?
     @State private var showResetConfirm = false
     @State private var showBootLog = false
+    @State private var showDiagnostic = false
 
     var body: some View {
         ScreenScaffold("设置", subtitle: "外观 · 发音 · 学习计划 · 数据") {
@@ -27,7 +28,11 @@ struct SettingsView: View {
                 .presentationDetents([.fraction(0.72)])
                 .presentationDragIndicator(.visible)
         }
-        .onAppear { rateDraft = model.settings.rate }
+        .onAppear {
+            rateDraft = model.settings.rate
+            // 用户可能刚从系统设置下载完音色，回到本页强制刷新一次
+            model.speech.refreshVoices()
+        }
         .sheet(isPresented: $showAudit) {
             ContentAuditSheet()
                 .environment(model)
@@ -140,6 +145,7 @@ struct SettingsView: View {
                 }
             }
             downloadHint
+            diagnosticSection
         }
         .padding(.vertical, 11)
     }
@@ -172,7 +178,8 @@ struct SettingsView: View {
     private func chipSubtitle(_ voice: AVSpeechSynthesisVoice?, index: Int) -> String {
         guard let voice else { return "系统选最优" }
         let info = model.speech.info(voice)
-        return info.quality == "标准" ? "标准音质" : "\(info.quality)音质"
+        let tag = info.isSiri ? "Siri · " : ""
+        return info.quality == "标准" ? "\(tag)标准音质" : "\(tag)\(info.quality)音质"
     }
 
     private func voiceChip(_ voice: AVSpeechSynthesisVoice?, title: String,
@@ -220,16 +227,28 @@ struct SettingsView: View {
     }
 
     /// 离线 App 不能代用户下载音色，只能把系统设置路径讲清楚。
+    /// 关键：Siri 专用声音与「朗读内容」的可下载音色是两套东西。
     private var downloadHint: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Palette.teal)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("想要更像真人的发音？")
-                    .font(Typo.caption.weight(.semibold))
-                    .foregroundStyle(Palette.txt2)
-                Text("到系统「设置 → 辅助功能 → 朗读内容 → 声音」里下载英语的「增强」或「高级」音色，回到本页会自动出现，选好后点一下就能试听。")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.teal)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("想要更像真人的发音？")
+                        .font(Typo.caption.weight(.semibold))
+                        .foregroundStyle(Palette.txt2)
+                    Text("到系统「设置 → 辅助功能 → 朗读内容 → 声音 → 英语」下载「增强」或「高级」音色，回到本页会自动出现。")
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.txt3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: "exclamationmark.bubble.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.amber)
+                Text("注意：在「设置 → Siri → Siri 声音」里下载的是 Siri 专用声音，第三方 App 通常读不到。要在本 App 用，请走上面「辅助功能」那条路径。")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.txt3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -240,6 +259,67 @@ struct SettingsView: View {
             .fill(Palette.teal.opacity(0.10)))
         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
             .strokeBorder(Palette.teal.opacity(0.3), lineWidth: 1))
+    }
+
+    /// 音色诊断：原样列出系统下发给本 App 的全部声音。
+    /// 用户反馈「下载了但没出现」时，打开这里就能判断是系统没下发还是被过滤。
+    private var diagnosticSection: some View {
+        let rows = model.speech.diagnostics()
+        let english = rows.filter(\.english)
+        return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { showDiagnostic.toggle() }
+                model.speech.refreshVoices()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "stethoscope")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("音色诊断")
+                        .font(Typo.caption.weight(.semibold))
+                    Text("· 本 App 可见 \(english.count) 个英语声音")
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.txt3)
+                    Spacer(minLength: 4)
+                    Image(systemName: showDiagnostic ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(Palette.txt2)
+            }
+            .buttonStyle(.plain)
+
+            if showDiagnostic {
+                VStack(alignment: .leading, spacing: 7) {
+                    if rows.isEmpty {
+                        Text("系统没有返回任何声音，可尝试重启手机后再回到本页。")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.danger)
+                    } else {
+                        ForEach(rows) { row in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(row.excluded ? Palette.txt3 : Palette.ok)
+                                        .frame(width: 6, height: 6)
+                                    Text(row.title)
+                                        .font(Typo.caption.weight(.medium))
+                                        .foregroundStyle(row.excluded ? Palette.txt3 : Palette.txt2)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                }
+                                Text(row.detail)
+                                    .font(.system(size: 9, design: .monospaced))
+                                    .foregroundStyle(Palette.txt3)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.6)
+                            }
+                        }
+                    }
+                }
+                .padding(11)
+                .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                    .fill(Palette.ink600.opacity(0.6)))
+            }
+        }
     }
 
     private var rateRow: some View {
@@ -418,11 +498,12 @@ struct SettingsView: View {
 
     private var accentNorm: String { SpeechService.normLang(model.settings.accent) }
 
-    private var voiceList: [AVSpeechSynthesisVoice] { model.speech.uniqueRanked(accentNorm) }
+    private var voiceList: [AVSpeechSynthesisVoice] { model.speech.curated(accentNorm) }
 
     private var savedVoiceID: String? {
+        // 以系统实际安装为准，而不是精选列表——用户之前选过的角色即使被收起也仍然生效
         guard let id = model.settings.voice[accentNorm],
-              voiceList.contains(where: { $0.identifier == id }) else { return nil }
+              model.speech.voices.contains(where: { $0.identifier == id }) else { return nil }
         return id
     }
 
