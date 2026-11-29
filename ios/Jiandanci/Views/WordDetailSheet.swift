@@ -78,28 +78,34 @@ struct WordDetailSheet: View {
     }
 
     private func speakButton(_ title: String, lang: String) -> some View {
-        Button {
+        // 高亮当前全局口音对应的按钮，避免两个按钮看起来「都一样」。
+        let active = model.settings.accent == lang
+        return Button {
             model.speech.speak(word.term, key: word.key, lang: lang)
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "speaker.wave.2.fill")
                 Text(title)
+                if active {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .heavy))
+                }
             }
             .font(Typo.footnote.weight(.semibold))
-            .foregroundStyle(Palette.txt)
+            .foregroundStyle(active ? Palette.inkOnAccent : Palette.txt)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .background(
                 RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous)
-                    .fill(Palette.ink600)
+                    .fill(active ? Palette.accent : Palette.ink600)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous)
-                    .strokeBorder(Palette.line, lineWidth: 1)
+                    .strokeBorder(active ? Palette.accent : Palette.line, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        .accessibilityLabel(title + (active ? "（当前口音）" : ""))
     }
 
     private var senseBox: some View {
@@ -174,7 +180,7 @@ struct WordDetailSheet: View {
             Button {
                 dismiss()
             } label: {
-                Text("知道了")
+                Text("关闭")
                     .font(Typo.footnote.weight(.semibold))
                     .foregroundStyle(Palette.inkOnAccent)
                     .frame(maxWidth: .infinity)

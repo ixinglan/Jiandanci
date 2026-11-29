@@ -133,7 +133,9 @@ public final class AppModel {
         speech.accent = s.accent
         speech.rate = s.rate
         speech.savedVoice = s.voice
+        speech.ignoreSilentSwitch = s.ignoreSilentSwitch
         SoundFX.shared.enabled = s.sound
+        SoundFX.shared.ignoreSilentSwitch = s.ignoreSilentSwitch
     }
 
     public func switchBook(_ id: String) async {
@@ -148,10 +150,14 @@ public final class AppModel {
         guard let store else { return }
         // 与原型一致：清空学习痕迹，但保留用户的发音 / 计划设置。
         let keptSettings = progress.settings
+        // 同时保留当前词书：ProgressSnapshot() 默认回到 cet4，
+        // 不写回的话六级/托福用户重置后会被悄悄切回四级。
+        let keptBook = progress.activeBook
         do {
             try await store.reset()
             progress = ProgressSnapshot()
             progress.settings = keptSettings
+            progress.activeBook = keptBook
             session = nil
             lastResult = nil
             showMatch = false
@@ -159,7 +165,7 @@ public final class AppModel {
             detailWord = nil
             var w = ProgressStore.Write()
             w.settings = keptSettings
-            w.activeBook = progress.activeBook
+            w.activeBook = keptBook
             try await store.commit(w)
             bootLog.append("已清空全部学习记录")
         } catch {

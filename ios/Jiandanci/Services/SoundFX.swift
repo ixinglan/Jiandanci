@@ -14,6 +14,15 @@ public final class SoundFX {
     /// 对应设置里的「音效」开关。关掉后所有方法立即返回。
     public var enabled = true
 
+    /// 与 SpeechService 同一口径：false 尊重静音键（.ambient），true 静音键下仍出声（.playback）。
+    public var ignoreSilentSwitch = false {
+        didSet {
+            guard oldValue != ignoreSilentSwitch else { return }
+            // 下次播放走 ensureRunning 时按新类别重配 AVAudioSession。
+            running = false
+        }
+    }
+
     private let engine = AVAudioEngine()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
     private var players: [AVAudioPlayerNode] = []
@@ -116,8 +125,13 @@ public final class SoundFX {
         if running && engine.isRunning { return true }
         do {
             let session = AVAudioSession.sharedInstance()
-            // 与 SpeechService 同一套会话参数：静音键下仍可发声，来电自动压低。
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            // 与 SpeechService 同一套会话参数：
+            // 开「静音键下仍发音」用 .playback（来电自动压低），否则 .ambient 尊重静音键。
+            if ignoreSilentSwitch {
+                try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            } else {
+                try session.setCategory(.ambient, mode: .spokenAudio)
+            }
             try session.setActive(true)
             try engine.start()
             for p in players where !p.isPlaying { p.play() }

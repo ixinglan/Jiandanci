@@ -232,7 +232,7 @@ struct StreakCalendarSheet: View {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Palette.ok)
-                Text("\(formatKey(key))：学了 \(stat.newCount + stat.reviewCount) 词（新词 \(stat.newCount) · 复习 \(stat.reviewCount)），完成 \(stat.rounds) 局")
+                Text("\(formatKey(key))：学了 \(stat.newCount + stat.reviewCount) 词（新词 \(stat.newCount)，复习 \(stat.reviewCount)），完成 \(stat.rounds) 局")
                     .font(Typo.footnote)
                     .foregroundStyle(Palette.txt2)
                     .fixedSize(horizontal: false, vertical: true)

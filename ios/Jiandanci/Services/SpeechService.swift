@@ -37,7 +37,8 @@ public final class SpeechService: NSObject {
         "en-gb": ["martha", "arthur", "serena"],
     ]
 
-    /// 精选列表最多展示几个角色（不含「自动推荐」）。
+    /// 「自动推荐」取声时的候选上限。设置页展示已放开为 uniqueRanked 全量自然人声，
+    /// 精选列表现在只服务于自动优选，保证「自动」选到的是评分最高的那个。
     static let curatedLimit = 3
 
     // MARK: 状态
@@ -52,6 +53,14 @@ public final class SpeechService: NSObject {
     public var rate: Double = 0.85
     /// 语言 -> 音色 identifier，空表示自动优选
     public var savedVoice: [String: String] = [:]
+    /// false（默认）尊重静音键：.ambient 会话，拨到静音不出声；
+    /// true 用 .playback，静音键下仍朗读。切换后下次朗读自动重配会话。
+    public var ignoreSilentSwitch = false {
+        didSet {
+            guard oldValue != ignoreSilentSwitch else { return }
+            sessionConfigured = false
+        }
+    }
 
     private let synthesizer = AVSpeechSynthesizer()
     private let delegate = Delegate()
@@ -240,10 +249,6 @@ public final class SpeechService: NSObject {
         return curated(want).first
     }
 
-    public var noveltyCount: Int {
-        voices.filter { Self.normLang($0.language).hasPrefix("en") && Self.isNovelty($0) }.count
-    }
-
     /// 设置页展示用
     public struct VoiceInfo: Sendable, Equatable {
         public var identifier: String
@@ -267,45 +272,6 @@ public final class SpeechService: NSObject {
                          language: v.language, quality: q, gender: Self.genderLabel(v),
                          score: Self.score(v, lang: Self.normLang(v.language)),
                          isSiri: Self.isSiriBundle(v))
-    }
-
-    /// 诊断行：把系统 `speechVoices()` 的原始信息原样摊开，
-    /// 用来回答「我下载的音色为什么没出现」——是系统没下发，还是被本 App 过滤了。
-    public struct VoiceDiagnostic: Identifiable, Sendable {
-        public let id: String
-        public let title: String
-        public let detail: String
-        public let english: Bool
-        public let excluded: Bool
-    }
-
-    public func diagnostics() -> [VoiceDiagnostic] {
-        let want = Self.normLang(accent)
-        return voices.map { v in
-            let lang = Self.normLang(v.language)
-            let english = lang.hasPrefix("en")
-            let novelty = Self.isNovelty(v)
-            let traits: [String] = [
-                v.voiceTraits.contains(.isNoveltyVoice) ? "特效" : nil,
-                v.voiceTraits.contains(.isPersonalVoice) ? "个人声音" : nil,
-            ].compactMap { $0 }
-            let title = "\(v.name) · \(lang) · \(qualityText(v.quality)) · \(Self.genderLabel(v))"
-                + (Self.isSiriBundle(v) ? " · Siri" : "")
-                + (traits.isEmpty ? "" : " · " + traits.joined(separator: ","))
-            let detail = v.identifier
-                + (english ? " · 评分 \(Self.score(v, lang: want))" : " · 非英语")
-                + (novelty ? " · 已过滤" : "")
-            return VoiceDiagnostic(id: v.identifier, title: title, detail: detail,
-                                   english: english, excluded: novelty || !english)
-        }
-    }
-
-    private func qualityText(_ q: AVSpeechSynthesisVoiceQuality) -> String {
-        switch q {
-        case .premium: return "高级"
-        case .enhanced: return "增强"
-        default: return "标准"
-        }
     }
 
     // MARK: - 朗读
@@ -359,6 +325,7 @@ public final class SpeechService: NSObject {
         token += 1
         let myToken = token
         synthesizer.stopSpeaking(at: .immediate)
+        // 与 speak() 同一个坑：cancel 后立刻 speak 偶发吞音，28ms 让合成器真正停下来。
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.028) { [weak self] in
             guard let self, self.token == myToken else { return }
             let u = AVSpeechUtterance(string: "beautiful")
@@ -374,9 +341,14 @@ public final class SpeechService: NSObject {
         sessionConfigured = true
         do {
             let s = AVAudioSession.sharedInstance()
-            // .playback + .spokenAudio：静音键下仍然出声（发音是核心功能），
-            // 并且来电/其他 App 说话时自动 duck，而不是被硬打断。
-            try s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            if ignoreSilentSwitch {
+                // .playback + .spokenAudio：静音键下仍然出声（发音是核心功能），
+                // 并且来电/其他 App 说话时自动 duck，而不是被硬打断。
+                try s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            } else {
+                // .ambient：尊重静音键（课堂/自习刚需），并与其他 App 的音频混音。
+                try s.setCategory(.ambient, mode: .spokenAudio)
+            }
             try s.setActive(true, options: [])
         } catch {
             lastWarning = "音频会话初始化失败：\(error.localizedDescription)"

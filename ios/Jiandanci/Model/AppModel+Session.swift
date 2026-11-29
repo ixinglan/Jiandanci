@@ -94,7 +94,7 @@ extension AppModel {
         let id = book ?? progress.activeBook
         let words = lexicon.words(id)
         guard words.count >= SessionPlanner.pairsPerRound else {
-            toast("这本词书词条不足，先运行内容管线", .bad)
+            toast("这本词书词条不足，暂时无法练习", .bad)
             return
         }
         if id != progress.activeBook { await switchBook(id) }
@@ -147,6 +147,10 @@ extension AppModel {
     public func pickZh(_ term: String) async {
         guard var s = session, !s.locked, !s.matched.contains(term) else { return }
         SoundFX.shared.tap()
+        // 先点中文、再点英文是完全合法的操作顺序。反应时起点必须在「任一侧第一次点中」
+        // 时记录，否则先点中文时 elapsed ≈ 0，会被一律判成「秒答」，错误拉长 FSRS 间隔。
+        let key = keyOf(s.book, term)
+        if s.firstLook[key] == nil { s.firstLook[key] = Date().timeIntervalSince1970 * 1000 }
         s.selZh = term
         session = s
         if s.selEn != nil { await attempt() }
@@ -185,7 +189,7 @@ extension AppModel {
 
             if s.combo > 0 && s.combo % 5 == 0 {
                 SoundFX.shared.combo(s.combo)
-                toast("\(s.combo) 连击！", .ok)
+                toast("\(s.combo) 连击", .ok)
             } else {
                 SoundFX.shared.good(s.combo)
             }
@@ -321,12 +325,12 @@ extension AppModel {
     }
 
     public func skipRound() async {
-        guard let s = session else { return }
+        guard let s = session, !s.locked else { return }
         let round = s.round
         for w in round where s.ratings[keyOf(s.book, w.term)] == nil {
             await applyRating(book: s.book, term: w.term, rating: .hard, elapsed: 0)
         }
-        toast("已跳过，这些词按「模糊」安排复习", .ok)
+        toast("已跳过，按模糊安排复习", .ok)
         guard let s2 = session else { return }
         if !s2.isLastRound {
             var s3 = s2
@@ -337,7 +341,6 @@ extension AppModel {
         } else {
             await finishSession()
         }
-        _ = s
     }
 
     /// Esc / 返回：选了一半先取消选择，再按一次才退出整局。
@@ -351,7 +354,9 @@ extension AppModel {
     }
 
     public func exitSession() async {
-        guard let s = session else { showMatch = false; return }
+        // 答对/答错动画锁定期（330ms/440ms）内退出，会把刚配对完的局误记成「提前退出」。
+        // View 层已 disabled，这里再兜底一次。
+        guard let s = session, !s.locked else { return }
         speech.stop()
         if !s.learned.isEmpty {
             let ms = Date().timeIntervalSince1970 * 1000 - s.startedAt

@@ -12,13 +12,12 @@ struct SettingsView: View {
     @State private var exportFile: ExportFile?
     @State private var showResetConfirm = false
     @State private var showBootLog = false
-    @State private var showDiagnostic = false
 
     var body: some View {
-        ScreenScaffold("设置", subtitle: "外观 · 发音 · 学习计划 · 数据") {
+        ScreenScaffold("设置", subtitle: "外观、学习计划、发音、数据") {
             appearanceSection
-            speechSection
             planSection
+            speechSection
             dataSection
             aboutSection
         }
@@ -104,6 +103,16 @@ struct SettingsView: View {
                         .labelsHidden()
                         .tint(Palette.accent)
                 }
+                divider
+                SettingsRow("静音键下仍发音", detail: "关闭后静音键生效，App 不出声；打开后静音状态也朗读和播放音效") {
+                    Toggle("静音键下仍发音", isOn: Binding(
+                        get: { model.settings.ignoreSilentSwitch },
+                        set: { value in
+                            Task { await model.updateSettings { $0.ignoreSilentSwitch = value } }
+                        }))
+                        .labelsHidden()
+                        .tint(Palette.accent)
+                }
             }
             .padding(.horizontal, 14)
             .glassPanel(tint: Palette.ink700)
@@ -131,194 +140,90 @@ struct SettingsView: View {
         }
     }
 
+    /// 音色选择：竖排行列表，按女声 / 男声分组，不再平铺芯片；
+    /// 性别未知的声音不展示。点任意一行直接选用并试听。
     private var voiceStrip: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if voiceList.isEmpty {
-                Text("这台手机上还没检测到英语音色，按下面的步骤下载后会自动出现在这里。")
+                Text("本机没有英语音色，可按下方步骤下载。")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.txt3)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                voiceGroup("自动", voices: [nil])
+                voiceSelectRow(title: "自动", subtitle: "由系统选择",
+                               selected: savedVoiceID == nil) {
+                    selectVoice(nil)
+                }
                 ForEach(genderGroups, id: \.0) { group in
-                    voiceGroup(group.0, voices: group.1)
-                }
-            }
-            downloadHint
-            diagnosticSection
-        }
-        .padding(.vertical, 11)
-    }
-
-    /// 女声 / 男声分组，组内按自然度排序，每组第一名标「推荐」。
-    private var genderGroups: [(String, [AVSpeechSynthesisVoice?])] {
-        let groups = ["女声", "男声", "其他"]
-        return groups.map { g in
-            (g, voiceList.filter { SpeechService.genderLabel($0) == g }.map { Optional($0) })
-        }.filter { !$0.1.isEmpty }
-    }
-
-    private func voiceGroup(_ title: String, voices: [AVSpeechSynthesisVoice?]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title)
-                .font(.system(size: 10, weight: .bold))
-                .tracking(1.2)
-                .foregroundStyle(Palette.txt3)
-            FlexChips {
-                ForEach(voices.indices, id: \.self) { i in
-                    let v = voices[i]
-                    voiceChip(v, title: v.map { model.speech.info($0).base } ?? "自动推荐",
-                              subtitle: chipSubtitle(v, index: i),
-                              recommended: title != "自动" && i == 0)
-                }
-            }
-        }
-    }
-
-    private func chipSubtitle(_ voice: AVSpeechSynthesisVoice?, index: Int) -> String {
-        guard let voice else { return "系统选最优" }
-        let info = model.speech.info(voice)
-        let tag = info.isSiri ? "Siri · " : ""
-        return info.quality == "标准" ? "\(tag)标准音质" : "\(tag)\(info.quality)音质"
-    }
-
-    private func voiceChip(_ voice: AVSpeechSynthesisVoice?, title: String,
-                           subtitle: String, recommended: Bool) -> some View {
-        let selected = voice == nil ? savedVoiceID == nil : savedVoiceID == voice?.identifier
-        return Button {
-            selectVoice(voice)
-        } label: {
-            HStack(spacing: 5) {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        Text(title)
-                            .font(Typo.caption.weight(.semibold))
-                            .lineLimit(1)
-                        if recommended {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 9))
-                                .foregroundStyle(selected ? Palette.inkOnAccent.opacity(0.85) : Palette.ok)
-                        }
-                    }
-                    Text(subtitle)
-                        .font(.system(size: 9, weight: .medium))
-                        .opacity(0.78)
-                        .lineLimit(1)
-                }
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: 13))
-                    .opacity(selected ? 1 : 0.55)
-            }
-            .foregroundStyle(selected ? Palette.inkOnAccent : Palette.txt2)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(selected ? Palette.accent : Palette.ink600)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(selected ? .clear : Palette.line, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("音色 \(title)，\(subtitle)，点按试听并选用")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    /// 离线 App 不能代用户下载音色，只能把系统设置路径讲清楚。
-    /// 下载后是否对本 App 可见，以「音色诊断」里的实际列表为准。
-    private var downloadHint: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.teal)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("想要更像真人的发音？")
-                        .font(Typo.caption.weight(.semibold))
-                        .foregroundStyle(Palette.txt2)
-                    Text("到系统「设置 → 辅助功能 → 朗读内容 → 声音 → 英语」下载「增强」或「高级」音色；带 Siri 标记的自然音色下载后也会出现在这里。")
-                        .font(Typo.caption)
-                        .foregroundStyle(Palette.txt3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "stethoscope")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.amber)
-                Text("如果下载后列表没变化，展开下面的「音色诊断」：能看到该声音就说明本 App 可以用；看不到则是系统未向第三方 App 开放该声音。")
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.txt3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-            .fill(Palette.teal.opacity(0.10)))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-            .strokeBorder(Palette.teal.opacity(0.3), lineWidth: 1))
-    }
-
-    /// 音色诊断：原样列出系统下发给本 App 的全部声音。
-    /// 用户反馈「下载了但没出现」时，打开这里就能判断是系统没下发还是被过滤。
-    private var diagnosticSection: some View {
-        let rows = model.speech.diagnostics()
-        let english = rows.filter(\.english)
-        return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { showDiagnostic.toggle() }
-                model.speech.refreshVoices()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "stethoscope")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("音色诊断")
-                        .font(Typo.caption.weight(.semibold))
-                    Text("· 本 App 可见 \(english.count) 个英语声音")
-                        .font(Typo.caption)
-                        .foregroundStyle(Palette.txt3)
-                    Spacer(minLength: 4)
-                    Image(systemName: showDiagnostic ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                }
-                .foregroundStyle(Palette.txt2)
-            }
-            .buttonStyle(.plain)
-
-            if showDiagnostic {
-                VStack(alignment: .leading, spacing: 7) {
-                    if rows.isEmpty {
-                        Text("系统没有返回任何声音，可尝试重启手机后再回到本页。")
-                            .font(Typo.caption)
-                            .foregroundStyle(Palette.danger)
-                    } else {
-                        ForEach(rows) { row in
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(row.excluded ? Palette.txt3 : Palette.ok)
-                                        .frame(width: 6, height: 6)
-                                    Text(row.title)
-                                        .font(Typo.caption.weight(.medium))
-                                        .foregroundStyle(row.excluded ? Palette.txt3 : Palette.txt2)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.7)
-                                }
-                                Text(row.detail)
-                                    .font(.system(size: 9, design: .monospaced))
-                                    .foregroundStyle(Palette.txt3)
-                                    .lineLimit(2)
-                                    .minimumScaleFactor(0.6)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(group.0)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Palette.txt3)
+                        ForEach(group.1, id: \.identifier) { v in
+                            let info = model.speech.info(v)
+                            voiceSelectRow(
+                                title: info.base,
+                                subtitle: info.quality == "标准" ? "标准音质" : "\(info.quality)音质",
+                                selected: savedVoiceID == v.identifier
+                            ) {
+                                selectVoice(v)
                             }
                         }
                     }
                 }
-                .padding(11)
-                .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                    .fill(Palette.ink600.opacity(0.6)))
             }
+            downloadHint
+        }
+        .padding(.vertical, 11)
+    }
+
+    /// 只保留女声 / 男声两组，组内沿用自然度排序。
+    private var genderGroups: [(String, [AVSpeechSynthesisVoice])] {
+        ["女声", "男声"].map { g in
+            (g, voiceList.filter { SpeechService.genderLabel($0) == g })
+        }.filter { !$0.1.isEmpty }
+    }
+
+    /// 一行一个音色：名称 + 音质 + 右侧选中圆点，整行可点。
+    private func voiceSelectRow(title: String, subtitle: String,
+                                selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(Typo.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.txt)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(Typo.caption2)
+                        .foregroundStyle(Palette.txt3)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 17))
+                    .foregroundStyle(selected ? Palette.accent : Palette.txt3.opacity(0.6))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Palette.ink600.opacity(0.55)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("音色 \(title)，\(subtitle)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// 离线 App 不能代用户下载音色，只给出系统设置路径。
+    private var downloadHint: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("下载更多音色")
+                .font(Typo.caption.weight(.semibold))
+                .foregroundStyle(Palette.txt2)
+            Text("系统设置 → 辅助功能 → 朗读内容 → 声音 → 英语，下载增强或高级音色后返回本页即可选择。")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.txt3)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -329,7 +234,7 @@ struct SettingsView: View {
                     Text("朗读语速")
                         .font(Typo.footnote.weight(.semibold))
                         .foregroundStyle(Palette.txt)
-                    Text("建议 0.80–0.90，太快听不清尾音")
+                    Text("常用范围 0.80–0.90")
                         .font(Typo.caption)
                         .foregroundStyle(Palette.txt3)
                 }
@@ -371,8 +276,10 @@ struct SettingsView: View {
                                 decrease: { changeDailyReview(-10) }, increase: { changeDailyReview(10) })
                 }
                 divider
-                SettingsRow("答错惩罚", detail: "答错不扣分、不限次数，只会中断连击，并安排稍后重考") {
-                    Chip("畅学模式", color: Palette.ok)
+                SettingsRow("答错处理", detail: "不扣分、不限次数，中断连击并安排稍后重考") {
+                    Text("无惩罚")
+                        .font(Typo.caption.weight(.semibold))
+                        .foregroundStyle(Palette.txt3)
                 }
             }
             .padding(.horizontal, 14)
@@ -440,10 +347,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             Eyebrow("关于")
             VStack(alignment: .leading, spacing: 8) {
-                Text("简单词 · 1.0")
+                Text("简单词 1.0")
                     .font(Typo.headline)
                     .foregroundStyle(Palette.txt)
-                Text("\(model.lexicon.totalWords) 词 · \(model.lexicon.books.count) 本词书 · 纯离线")
+                Text("\(model.lexicon.totalWords) 词、\(model.lexicon.books.count) 本词书、纯离线")
                     .font(Typo.footnote)
                     .foregroundStyle(Palette.txt2)
                 if let built = model.lexicon.buildInfo["generated_at"] {
@@ -451,7 +358,7 @@ struct SettingsView: View {
                         .font(Typo.caption)
                         .foregroundStyle(Palette.txt3)
                 }
-                Text("词库 ECDICT · MIT License。不收集任何数据，学习进度只存在这台设备上。")
+                Text("词库 ECDICT，MIT 许可证。不收集数据，学习进度只存在本机。")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.txt3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -498,7 +405,9 @@ struct SettingsView: View {
 
     private var accentNorm: String { SpeechService.normLang(model.settings.accent) }
 
-    private var voiceList: [AVSpeechSynthesisVoice] { model.speech.curated(accentNorm) }
+    /// 本机当前口音下全部已安装的自然人声（去重、按自然度排序），
+    /// 用户下载的增强/高级音色都会出现在女声/男声列表里。
+    private var voiceList: [AVSpeechSynthesisVoice] { model.speech.uniqueRanked(accentNorm) }
 
     private var savedVoiceID: String? {
         // 以系统实际安装为准，而不是精选列表——用户之前选过的角色即使被收起也仍然生效
@@ -508,13 +417,14 @@ struct SettingsView: View {
     }
 
     private var currentVoiceLabel: String {
-        if !model.speech.loaded { return "正在读取系统语音…" }
+        if !model.speech.loaded { return "正在读取系统语音" }
         guard let voice = model.speech.pick(accentNorm) else {
             return "本机没有可用的英语音色"
         }
         let info = model.speech.info(voice)
-        let suffix = savedVoiceID == nil ? " · 自动优选" : ""
-        return "\(info.base) · \(info.quality) · \(info.language.uppercased())\(suffix)"
+        return savedVoiceID == nil
+            ? "\(info.base)（\(info.quality)，自动）"
+            : "\(info.base)（\(info.quality)）"
     }
 
     // MARK: - 动作
@@ -523,7 +433,7 @@ struct SettingsView: View {
         guard model.settings.theme != theme else { return }
         Task {
             await model.updateSettings { $0.theme = theme }
-            model.toast("外观已切换为「\(theme.label)」", .ok)
+            model.toast("已切换为 \(theme.label) 主题", .ok)
         }
     }
 
@@ -752,9 +662,10 @@ struct ResetConfirmSheet: View {
                 bullet("连续打卡、每日统计和所有学习记录")
                 label("会保留", color: Palette.ok, icon: "checkmark.circle.fill")
                 bullet("发音、主题、每日学习额度等设置")
+                bullet("当前选择的词书，不会被切回第一本")
             }
 
-            Text("建议先在本页用「导出学习记录」存一份备份，再执行重置。")
+            Text("建议先导出学习记录备份，再重置。")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.txt3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -836,7 +747,7 @@ struct ContentAuditSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("随机模拟 3000 局配对，检查每一局里会不会出现两个中文都能对应同一个单词的情况。")
+                    Text("随机模拟 3000 局配对，检查是否出现释义混淆。")
                         .font(Typo.footnote)
                         .foregroundStyle(Palette.txt2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -871,7 +782,7 @@ struct ContentAuditSheet: View {
                             }
                         }
                         Divider().overlay(Palette.line)
-                        Text("\(result.passed ? "通过" : "未通过") · 共 \(result.rounds) 局 · 歧义对 \(result.ambiguous) · 出题失败 \(result.failed) · 耗时 \(Int(result.ms)) ms")
+                        Text("\(result.passed ? "通过" : "未通过")，共 \(result.rounds) 局，歧义对 \(result.ambiguous)，出题失败 \(result.failed)，耗时 \(Int(result.ms)) ms")
                             .font(Typo.footnote.weight(.semibold))
                             .foregroundStyle(result.passed ? Palette.ok : Palette.danger)
                             .fixedSize(horizontal: false, vertical: true)

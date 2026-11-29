@@ -99,7 +99,7 @@ struct RootView: View {
             Text("简单词")
                 .font(Typo.largeTitle)
                 .foregroundStyle(Palette.txt)
-            Text("Match · Learn · Repeat")
+            Text("离线背单词")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.txt3)
         }

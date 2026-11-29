@@ -119,7 +119,7 @@ struct BookDetailView: View {
                     HStack {
                         Eyebrow("单元")
                         Spacer()
-                        Text("\(b.unitCount) 个 · 点单元直接开练")
+                        Text("共 \(b.unitCount) 个单元，点单元直接练习")
                             .font(Typo.caption2).foregroundStyle(Palette.txt3)
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 5),

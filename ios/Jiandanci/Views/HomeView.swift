@@ -20,7 +20,11 @@ struct HomeView: View {
         let plan = model.plannedSession(free: total <= 0)
         let learned = SessionPlanner.learnedCount(words, book: model.progress.activeBook, ctx: ctx)
         let t = model.todayStat()
-        let goal = model.progress.settings.dailyNew + rv
+        // 目标必须是一天内固定的值：每日新词额度 + 复习额度与今日到期总数的较小值。
+        // 不能用「剩余复习量 rv」——它随复习推进越做越小，而 done 是只增不减的累计值，
+        // 两者口径不一致会让「目标/已完成」文案自相矛盾、圆环百分比失真。
+        let goal = model.progress.settings.dailyNew
+            + min(model.progress.settings.dailyReview, due.count)
         let done = t.newCount + t.reviewCount
         let pct = goal > 0 ? clamp(Double(done) / Double(goal), 0, 1) : 1
         let accent = book.map { Palette.bookAccent($0.accentHex) } ?? Palette.accent
@@ -141,7 +145,7 @@ struct HomeView: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     headline(rn: rn, rv: rv)
-                    Text("目标 \(goal) 词 · 已完成 \(done) 词")
+                    Text("目标 \(goal) 词，已完成 \(done) 词")
                         .font(Typo.footnote.weight(.medium))
                         .foregroundStyle(Palette.txt2)
                         .monospacedDigit()
@@ -157,7 +161,9 @@ struct HomeView: View {
             HStack(spacing: 10) {
                 queueBlock(icon: "sparkles", color: accent, n: rn,
                            title: "新词",
-                           note: rn > 0 ? "第一次学，从第 \(learned / 20 + 1) 单元开始" : "今天没有新词")
+                           // 不写具体单元号：自由复习/单元开练会跳过顺序，
+                           // 「已学词数 ÷ 每单元词数」的估算会和真实出题位置对不上。
+                           note: rn > 0 ? "第一次学，从最早未学的位置开始" : "今天没有新词")
                 queueBlock(icon: "arrow.triangle.2.circlepath", color: Palette.teal, n: rv,
                            title: "复习",
                            note: rv > 0
@@ -166,15 +172,10 @@ struct HomeView: View {
             }
 
             if learned > 0 {
-                HStack(alignment: .top, spacing: 7) {
-                    Image(systemName: "info.circle.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Palette.teal)
-                    Text("复习不是重新学：学过的词快到遗忘时间时会自动回来，再配对一遍就能记得更牢。")
-                        .font(Typo.caption)
-                        .foregroundStyle(Palette.txt3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("学过的词到期后会自动安排复习。")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.txt3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(18)
@@ -280,7 +281,7 @@ struct HomeView: View {
                             .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(accent))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(book.title).font(Typo.headline).foregroundStyle(Palette.txt)
-                            Text("\(book.wordCount) 词 · \(book.unitCount) 单元 · 已学 \(learned)")
+                            Text("\(book.wordCount) 词、\(book.unitCount) 单元、已学 \(learned)")
                                 .font(Typo.caption).foregroundStyle(Palette.txt3)
                         }
                         Spacer()
@@ -302,19 +303,19 @@ struct HomeView: View {
     private func ctaSubtitle(plan: SessionPlan, total: Int) -> String {
         if total > 0 {
             let mins = max(1, Int((Double(plan.rounds) * 0.7).rounded()))
-            return "\(plan.rounds) 局配对 · \(plan.cap) 词 · 约 \(mins) 分钟"
+            return "\(plan.rounds) 局配对，\(plan.cap) 词，约 \(mins) 分钟"
         }
-        return "自由复习 \(plan.rounds) 局 · 不占今日额度"
+        return "自由复习 \(plan.rounds) 局，不占今日额度"
     }
 
     // MARK: - 新手指引
 
     private var howToPlay: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Eyebrow("第一次来？")
-            step(1, "先点左边的英文卡", "点整张卡就会朗读，不用找喇叭按钮")
+            Eyebrow("玩法说明")
+            step(1, "先点左边的英文卡", "点整张卡就会朗读；安静场合可在设置里关掉点卡发音")
             step(2, "再点右边对应的中文", "两列顺序分别打乱，位置不是线索")
-            step(3, "答对即配对，答错也不惩罚", "不扣心心、不限次数，只断连击")
+            step(3, "答对即配对，答错不惩罚", "不限次数，答错只中断连击")
         }
         .padding(16)
         .glassPanel(tint: Palette.ink700)

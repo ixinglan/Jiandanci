@@ -15,6 +15,9 @@ public struct AppSettings: Sendable, Codable, Equatable {
     /// 语速 0.5–1.2
     public var rate: Double = 0.85
     public var sound: Bool = true
+    /// 静音键下是否仍发音。默认 false = 尊重静音键（课堂/自习刚需，v1 §4.3），
+    /// true 时改用 .playback 会话，手机拨到静音也朗读。
+    public var ignoreSilentSwitch: Bool = false
     public var dailyNew: Int = 10
     public var dailyReview: Int = 40
     /// 语言 -> 系统音色 identifier，空表示自动优选
@@ -23,7 +26,8 @@ public struct AppSettings: Sendable, Codable, Equatable {
     public var theme: Theme = .system
 
     private enum CodingKeys: String, CodingKey {
-        case accent, tapToSpeak, rate, sound, dailyNew, dailyReview, voice, theme
+        case accent, tapToSpeak, rate, sound, ignoreSilentSwitch
+        case dailyNew, dailyReview, voice, theme
     }
 
     public static let `default` = AppSettings()
@@ -38,6 +42,7 @@ public struct AppSettings: Sendable, Codable, Equatable {
         tapToSpeak = try c.decodeIfPresent(Bool.self, forKey: .tapToSpeak) ?? true
         rate = clamp(try c.decodeIfPresent(Double.self, forKey: .rate) ?? 0.85, 0.5, 1.2)
         sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? true
+        ignoreSilentSwitch = try c.decodeIfPresent(Bool.self, forKey: .ignoreSilentSwitch) ?? false
         dailyNew = clamp(try c.decodeIfPresent(Int.self, forKey: .dailyNew) ?? 10, 5, 50)
         dailyReview = clamp(try c.decodeIfPresent(Int.self, forKey: .dailyReview) ?? 40, 10, 200)
         voice = try c.decodeIfPresent([String: String].self, forKey: .voice) ?? [:]
@@ -51,6 +56,7 @@ public struct AppSettings: Sendable, Codable, Equatable {
         if let v = raw["tapToSpeak"] as? Bool { s.tapToSpeak = v }
         if let v = raw["rate"] as? Double { s.rate = clamp(v, 0.5, 1.2) }
         if let v = raw["sound"] as? Bool { s.sound = v }
+        if let v = raw["ignoreSilentSwitch"] as? Bool { s.ignoreSilentSwitch = v }
         if let v = raw["dailyNew"] as? Int { s.dailyNew = clamp(v, 5, 50) }
         if let v = raw["dailyReview"] as? Int { s.dailyReview = clamp(v, 10, 200) }
         if let v = raw["voice"] as? [String: String] { s.voice = v }

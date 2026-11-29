@@ -25,22 +25,14 @@ public enum SenseConflict {
     }
 
     // 出题时会反复判定同一批释义，缓存掉重复的集合构造。
-    // 用 nonisolated(unsafe) + 锁：Engine 是纯值语义，缓存只是加速，不参与语义。
-    private static let cacheLock = NSLock()
-    private static nonisolated(unsafe) var cache: [String: Set<Character>] = [:]
+    // NSCache 自身线程安全、内存紧张时自动淘汰，省去手动加锁；
+    // Engine 是纯值语义，缓存只是加速，不参与语义，丢失也只是下次重算。
+    private static let cache = SendableCharacterCache(countLimit: 20_000)
 
     static func cachedContentCharacters(_ s: String) -> Set<Character> {
-        cacheLock.lock()
-        if let hit = cache[s] {
-            cacheLock.unlock()
-            return hit
-        }
-        cacheLock.unlock()
+        if let hit = cache.value(for: s) { return hit }
         let value = contentCharacters(s)
-        cacheLock.lock()
-        if cache.count > 20_000 { cache.removeAll(keepingCapacity: true) }
-        cache[s] = value
-        cacheLock.unlock()
+        cache.set(value, for: s)
         return value
     }
 
@@ -68,5 +60,22 @@ public enum SenseConflict {
             }
         }
         return false
+    }
+}
+
+/// NSCache 的 Sendable 封装。NSCache 官方文档承诺线程安全，但 Swift 6 不认为它 Sendable；
+/// 用 @unchecked Sendable 把并发安全的论证边界收敛在这一个小类里，
+/// 调用方（纯函数 Engine）不再需要任何 unsafe 标记或显式锁。
+private final class SendableCharacterCache: @unchecked Sendable {
+    private let storage = NSCache<NSString, NSArray>()
+
+    init(countLimit: Int) { storage.countLimit = countLimit }
+
+    func value(for key: String) -> Set<Character>? {
+        (storage.object(forKey: key as NSString) as? [Character]).map(Set.init)
+    }
+
+    func set(_ value: Set<Character>, for key: String) {
+        storage.setObject(Array(value) as NSArray, forKey: key as NSString)
     }
 }

@@ -12,7 +12,7 @@ struct ProgressView: View {
         let total = max(1, cards.count)
         let starKeys = model.progress.starred.sorted().filter { model.lexicon.word($0) != nil }
 
-        ScreenScaffold("进度", subtitle: "所有数据只存在这台设备上") {
+        ScreenScaffold("进度", subtitle: "数据只存在本机") {
             HStack(spacing: 10) {
                 StatTile("\(cards.count)", "累计学过", color: Palette.accent,
                          icon: "books.vertical.fill", unit: "词")
@@ -39,19 +39,22 @@ struct ProgressView: View {
                 Capsule().fill(Palette.ink500.opacity(0.5))
                     .frame(height: 10)
                     .overlay(alignment: .leading) {
-                        HStack(spacing: 2) {
-                            ForEach(0..<4, id: \.self) { i in
-                                if counts[i] > 0 {
-                                    Rectangle().fill(stateColors[i])
-                                        .frame(width: max(3, CGFloat(counts[i]) / CGFloat(total) * 300))
+                        // 宽度按实际轨道自适应，旧实现硬编码 *300 在 SE 窄屏会溢出。
+                        GeometryReader { geo in
+                            HStack(spacing: 2) {
+                                ForEach(0..<4, id: \.self) { i in
+                                    if counts[i] > 0 {
+                                        Rectangle().fill(stateColors[i])
+                                            .frame(width: max(3, geo.size.width * CGFloat(counts[i]) / CGFloat(total)))
+                                    }
                                 }
                             }
+                            .clipShape(Capsule())
                         }
-                        .clipShape(Capsule())
                     }
 
                 if cards.isEmpty {
-                    Text("还没有学习记录，去「今日」开始第一局。")
+                    Text("还没有学习记录，到今日页开始第一局。")
                         .font(Typo.footnote).foregroundStyle(Palette.txt3)
                 } else {
                     HStack(spacing: 10) {
@@ -106,27 +109,18 @@ struct ProgressView: View {
         return out
     }
 
-    /// 把 FSRS 的 state/stability 规则翻译给用户：不讲算法，只讲「什么情况算掌握」。
+    /// 把 FSRS 的 state/stability 规则翻译给用户：不讲算法，只讲掌握标准。
     private var masteryExplainer: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Image(systemName: "questionmark.circle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.ok)
-                Text("怎么才算「掌握」？")
-                    .font(Typo.caption.weight(.bold))
-                    .foregroundStyle(Palette.txt2)
-            }
-            Text("一个词连续答对几次后，系统会把它的下次复习排到 21 天以后——隔这么久你还认得，就算掌握了。中途答错会掉回「生疏」，重新安排复习。")
+        VStack(alignment: .leading, spacing: 6) {
+            Text("掌握标准")
+                .font(Typo.caption.weight(.bold))
+                .foregroundStyle(Palette.txt2)
+            Text("一个词连续答对后，下次复习会排到 21 天以后；中途答错回到生疏，重新安排复习。")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.txt3)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(11)
-        .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-            .fill(Palette.ok.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-            .strokeBorder(Palette.ok.opacity(0.25), lineWidth: 1))
+        .padding(.top, 2)
     }
 
     private var weekChart: some View {
@@ -169,26 +163,44 @@ struct ProgressView: View {
 
     private func starRow(_ w: Word) -> some View {
         let due = model.progress.cards[w.key].map { fmtDue($0.due) } ?? "—"
-        return Button {
-            model.speakWord(w)
-            model.detailWord = w
-        } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(w.term).font(Typo.headline).foregroundStyle(Palette.txt)
-                    Text(w.sense).font(Typo.caption).foregroundStyle(Palette.txt3).lineLimit(1)
+        // 发音与打开详情拆开：点行内区域只朗读，点行尾 info 按钮才弹词卡。
+        return HStack(spacing: 8) {
+            Button {
+                model.speakWord(w)
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(w.term).font(Typo.headline).foregroundStyle(Palette.txt)
+                        Text(w.sense).font(Typo.caption).foregroundStyle(Palette.txt3).lineLimit(1)
+                    }
+                    Spacer(minLength: 6)
+                    Text(due).font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.amber)
+                    Image(systemName: "speaker.wave.2")
+                        .font(.caption).foregroundStyle(Palette.txt3)
                 }
-                Spacer(minLength: 6)
-                Text(due).font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.amber)
-                Image(systemName: "speaker.wave.2")
-                    .font(.caption).foregroundStyle(Palette.txt3)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Palette.ink600.opacity(0.7)))
+            .buttonStyle(.plain)
+            .pressable()
+            .accessibilityLabel("朗读 \(w.term)，\(due)到期")
+
+            Button {
+                model.detailWord = w
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(Palette.txt3)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pressable()
+            .accessibilityLabel("查看 \(w.term) 的词卡详情")
         }
-        .pressable()
-        .accessibilityLabel("\(w.term)，\(w.sense)，\(due)到期")
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .fill(Palette.ink600.opacity(0.7)))
     }
 }

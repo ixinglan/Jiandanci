@@ -81,6 +81,8 @@ struct MatchView: View {
                         .background(Circle().fill(Palette.ink600))
                 }
                 .pressable()
+                .disabled(s.locked)
+                .opacity(s.locked ? 0.45 : 1)
                 .accessibilityLabel("退出本局")
 
                 Spacer()
@@ -120,9 +122,16 @@ struct MatchView: View {
     private enum Side { case en, zh }
 
     private func column(_ words: [Word], side: Side, s: LiveSession, cardH: CGFloat) -> some View {
-        VStack(spacing: 8) {
-            ForEach(words) { w in
+        // spacing 收为 0，间距改由每张卡顶部的 8pt padding 承担——
+        // 这样卡片折叠坍缩为 0 高度时，间距也一起消失，不会留下一排 8pt 空洞。
+        VStack(spacing: 0) {
+            ForEach(Array(words.enumerated()), id: \.element.id) { idx, w in
                 card(w, side: side, s: s, height: cardH)
+                    .padding(.top, idx == 0 ? 0 : 8)
+                    .modifier(CollapseModifier(
+                        collapsed: s.matched.contains(w.term),
+                        reduceMotion: reduceMotion))
+                    .accessibilityHidden(s.matched.contains(w.term))
             }
         }
         .frame(maxWidth: .infinity)
@@ -275,6 +284,8 @@ struct MatchView: View {
                             .fill(Palette.ink600))
                 }
                 .pressable()
+                .disabled(s.locked)
+                .opacity(s.locked ? 0.45 : 1)
                 Button {
                     Task { await model.exitSession() }
                 } label: {
@@ -287,6 +298,8 @@ struct MatchView: View {
                             .fill(Palette.ink600))
                 }
                 .pressable()
+                .disabled(s.locked)
+                .opacity(s.locked ? 0.45 : 1)
             }
         }
     }
@@ -295,6 +308,8 @@ struct MatchView: View {
     private var roundFlashOverlay: some View {
         if model.roundFlash {
             ZStack {
+                // 棋盘在本局完成时已折叠清空，用半透明深色底承接，避免露出空白网格。
+                Palette.ink900.opacity(0.55).ignoresSafeArea()
                 Palette.ok.opacity(0.1).ignoresSafeArea()
                 VStack(spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
@@ -307,6 +322,24 @@ struct MatchView: View {
             .transition(.opacity)
             .allowsHitTesting(false)
         }
+    }
+}
+
+/// 配对成功后的「折叠让位」（设计文档 §3.4 / §4.2）：
+/// 卡片缩退淡出，同时布局高度坍缩为 0，下方卡片平滑上移补位——
+/// 而不是只淡化到 0.4 透明度后继续占位、让视线反复跳过废卡。
+struct CollapseModifier: ViewModifier {
+    let collapsed: Bool
+    let reduceMotion: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(collapsed ? 0 : 1)
+            .scaleEffect(collapsed && !reduceMotion ? 0.7 : 1)
+            // nil = 展开时不约束高度，保持原有卡片高度；坍缩时布局占位归零。
+            .frame(height: collapsed ? 0 : nil)
+            .clipped()
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: collapsed)
     }
 }
 

@@ -23,7 +23,7 @@ struct ResultView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(r.title).font(Typo.largeTitle)
                                 .foregroundStyle(r.partial ? Palette.amber : Palette.ok)
-                            Text("\(book?.title ?? r.book) · \(r.rounds) 局配对" + (r.partial ? " · 提前退出" : ""))
+                            Text("\(book?.title ?? r.book)，\(r.rounds) 局配对" + (r.partial ? "，提前退出" : ""))
                                 .font(Typo.footnote).foregroundStyle(Palette.txt3)
                         }
                     }
@@ -43,7 +43,7 @@ struct ResultView: View {
                     HStack {
                         Eyebrow("本轮词表")
                         Spacer()
-                        Text("点一行即发音").font(Typo.caption2).foregroundStyle(Palette.txt3)
+                        Text("点行试听，点右侧按钮看词卡").font(Typo.caption2).foregroundStyle(Palette.txt3)
                     }
                     VStack(spacing: 8) {
                         ForEach(r.learned, id: \.self) { key in
@@ -57,7 +57,7 @@ struct ResultView: View {
 
                     PrimaryButton(
                         (rn + rv) > 0 ? "再来一轮" : "自由复习",
-                        subtitle: (rn + rv) > 0 ? "今日还剩 \(rn) 新词 · \(rv) 待复习" : "今日队列已清空，进入自由复习",
+                        subtitle: (rn + rv) > 0 ? "今日还剩 \(rn) 个新词，\(rv) 个待复习" : "今日队列已清空，进入自由复习",
                         color: accent
                     ) {
                         Task { await model.startSession(book: r.book, free: (rn + rv) <= 0) }
@@ -98,27 +98,51 @@ struct ResultView: View {
             }
         }()
         let label = ["", "生疏", "模糊", "记得", "秒答"][clamp(rating, 1, 4)]
-        return Button {
-            model.speakWord(w)
+        // 发音与打开详情拆开：点行内区域只朗读，点行尾 info 按钮才弹词卡，
+        // 避免「只想听发音却被弹层打断」的语义污染。
+        return HStack(spacing: 8) {
+            Button {
+                model.speakWord(w)
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(w.term).font(Typo.headline).foregroundStyle(Palette.txt)
+                        Text(w.sense).font(Typo.caption).foregroundStyle(Palette.txt3)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 6)
+                    Chip(label, color: color)
+                    Image(systemName: "speaker.wave.2")
+                        .font(.caption).foregroundStyle(Palette.txt3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .pressable()
+            .accessibilityLabel("朗读 \(w.term)，评级 \(label)")
+
+            detailButton(w)
+        }
+        .padding(.leading, 13)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .glassPanel(radius: Metrics.chipRadius, tint: Palette.ink700)
+    }
+
+    /// 行尾的词卡详情入口，与发音手势分离。
+    private func detailButton(_ w: Word) -> some View {
+        Button {
             model.detailWord = w
         } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(w.term).font(Typo.headline).foregroundStyle(Palette.txt)
-                    Text(w.sense).font(Typo.caption).foregroundStyle(Palette.txt3)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                Chip(label, color: color)
-                Image(systemName: "speaker.wave.2")
-                    .font(.caption).foregroundStyle(Palette.txt3)
-            }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 11)
-            .glassPanel(radius: Metrics.chipRadius, tint: Palette.ink700)
+            Image(systemName: "info.circle")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(Palette.txt3)
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .pressable()
-        .accessibilityLabel("\(w.term)，\(w.sense)，评级 \(label)")
+        .accessibilityLabel("查看 \(w.term) 的词卡详情")
     }
 
     private func srsNote(_ r: SessionResult) -> some View {
@@ -127,16 +151,16 @@ struct ResultView: View {
         let soon = dues.filter { $0.due - now < kDay }.count
         let later = dues.count - soon
         return VStack(alignment: .leading, spacing: 7) {
-            Eyebrow("接下来怎么复习")
+            Eyebrow("复习安排")
             if let first = dues.first {
-                Text("\(soon) 个词会在 24 小时内再次出现，其余 \(later) 个隔更久再复习。最近一次：\(fmtDue(first.due))。")
+                Text("\(soon) 个词将在 24 小时内再次出现，其余 \(later) 个间隔更久，最近一次 \(fmtDue(first.due))。")
                     .font(Typo.footnote).foregroundStyle(Palette.txt2)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("这一轮没有产生新的复习安排。")
                     .font(Typo.footnote).foregroundStyle(Palette.txt3)
             }
-            Text("答错的词 2 分钟后会再考一次；答得又快又准，复习间隔会自动拉长。")
+            Text("答错的词 2 分钟后重考；连续答对，复习间隔自动拉长。")
                 .font(Typo.caption).foregroundStyle(Palette.txt3)
                 .fixedSize(horizontal: false, vertical: true)
         }
