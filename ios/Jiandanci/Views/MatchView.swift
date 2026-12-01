@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 配对局：左英文（暖纸卡）右中文（深色玻璃卡），两列独立洗牌。
-/// 点左 → 点右判定；答对绿光后消隐，答错红光抖动后自动取消选择。
+/// 点左 → 点右判定；答对绿光后原地置灰保留，答错红光抖动后自动取消选择。
 /// 不扣心心、不限次数——答错只断连击。
 struct MatchView: View {
     @Environment(AppModel.self) private var model
@@ -11,12 +11,13 @@ struct MatchView: View {
         if let s = model.session {
             GeometryReader { geo in
                 let cardH = cardHeight(available: geo.size.height)
-                // 网格高度固定，把剩余空间按 4:6 分给网格上/下——
-                // 网格中心略低于屏幕中心，主要点击区落在拇指热区，而不是堆在顶部。
+                // 网格高度固定，剩余空间分成两块：
+                // 上半区放焦点面板（视线区：看词、听发音、看进度），
+                // 下半区留给拇指点击的卡片网格。
                 let gridH = cardH * 5 + 4 * 8
                 let slack = max(0, geo.size.height - gridH - MatchView.headerH - MatchView.footerH)
-                let topPad = max(8, slack * 0.40)
-                let bottomPad = max(8, slack * 0.60)
+                let topPad = max(8, slack * 0.80)
+                let bottomPad = max(8, slack * 0.20)
                 // 宽屏（iPad / 横屏）上限 560pt，避免卡片被拉成横条。
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -26,7 +27,7 @@ struct MatchView: View {
                             .padding(.top, 10)
                             .padding(.bottom, 8)
 
-                        Spacer(minLength: 0).frame(height: topPad)
+                        focusPanel(s, height: topPad)
 
                         HStack(alignment: .top, spacing: 10) {
                             column(s.leftOrder, side: .en, s: s, cardH: cardH)
@@ -58,12 +59,12 @@ struct MatchView: View {
     static let headerH: CGFloat = 86
     static let footerH: CGFloat = 118
 
-    /// 5 行卡片必须在 SE3 这类小屏上完整可见，不能靠滚动。
-    /// reserved 含头/底与上下最小留白（各 8pt）。
+    /// 卡片高度取「填满可用高度」的一半，整块更矮、能整体压到拇指热区；
+    /// 太矮会挤掉音标，下限设 48；大屏设 64 上限，避免卡片被拉高。
     private func cardHeight(available: CGFloat) -> CGFloat {
         let reserved: CGFloat = Self.headerH + Self.footerH + 16
-        let h = (available - reserved - 4 * 8) / 5
-        return clamp(h, 52, Metrics.cardMaxHeight)
+        let fill = (available - reserved - 4 * 8) / 5
+        return clamp(fill * 0.5, 48, 64)
     }
 
     // MARK: 头部
@@ -117,21 +118,94 @@ struct MatchView: View {
         .accessibilityLabel("连击 \(s.combo)")
     }
 
+    // MARK: 焦点面板（上半区）
+
+    /// 上半区随选择状态切换：未选看本局进度，选英文放大单词并可重听，选中文放大释义。
+    @ViewBuilder
+    private func focusPanel(_ s: LiveSession, height: CGFloat) -> some View {
+        let compact = height < 150
+        ZStack {
+            if let enTerm = s.selEn, let w = s.leftOrder.first(where: { $0.term == enTerm }) {
+                VStack(spacing: compact ? 5 : 9) {
+                    Text(w.term)
+                        .font(.system(size: compact ? 26 : 34, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.txt)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(w.phoneticDisplay)
+                        .font(Typo.phonetic.monospacedDigit())
+                        .foregroundStyle(Palette.txt3)
+                        .lineLimit(1)
+                    Button {
+                        model.speech.speak(w.term, key: w.key)
+                    } label: {
+                        Label("发音", systemImage: "speaker.wave.2")
+                            .font(Typo.caption.weight(.semibold))
+                            .foregroundStyle(Palette.accent)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Capsule().fill(Palette.ink600))
+                    }
+                    .buttonStyle(.plain)
+                    .pressable()
+                    if !compact {
+                        Text("选择对应的释义")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.txt3)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("已选中英文 \(w.term)，请选择对应的中文释义")
+            } else if let zhTerm = s.selZh, let w = s.rightOrder.first(where: { $0.term == zhTerm }) {
+                VStack(spacing: compact ? 5 : 9) {
+                    Text(w.sense)
+                        .font(.system(size: compact ? 24 : 32, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.txt)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.65)
+                    if !compact {
+                        Text("选择对应的单词")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.txt3)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("已选中释义 \(w.sense)，请选择对应的英文单词")
+            } else if height >= 64 {
+                // 空闲态：本局剩余对数 + 5 个配对点，完成的点亮起。
+                VStack(spacing: compact ? 6 : 10) {
+                    Text("还剩 \(s.remaining) 对")
+                        .font(Typo.headline.monospacedDigit())
+                        .foregroundStyle(Palette.txt2)
+                    HStack(spacing: 8) {
+                        ForEach(Array(s.round.enumerated()), id: \.element.id) { _, w in
+                            Circle()
+                                .fill(s.matched.contains(w.term) ? Palette.ok : Palette.ink500)
+                                .frame(width: 9, height: 9)
+                        }
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("本局进度")
+                    .accessibilityValue("已完成 \(s.matched.count) 个，共 \(s.round.count) 个")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .animation(.easeOut(duration: 0.18), value: s.selEn)
+        .animation(.easeOut(duration: 0.18), value: s.selZh)
+    }
+
     // MARK: 两列
 
     private enum Side { case en, zh }
 
     private func column(_ words: [Word], side: Side, s: LiveSession, cardH: CGFloat) -> some View {
-        // spacing 收为 0，间距改由每张卡顶部的 8pt padding 承担——
-        // 这样卡片折叠坍缩为 0 高度时，间距也一起消失，不会留下一排 8pt 空洞。
-        VStack(spacing: 0) {
-            ForEach(Array(words.enumerated()), id: \.element.id) { idx, w in
+        // 行数固定 5，配对的卡原地置灰保留、不移除不坍缩——
+        // 连续配对时行位置不动，手指不会因为卡片上移而点错。
+        VStack(spacing: 8) {
+            ForEach(words) { w in
                 card(w, side: side, s: s, height: cardH)
-                    .padding(.top, idx == 0 ? 0 : 8)
-                    .modifier(CollapseModifier(
-                        collapsed: s.matched.contains(w.term),
-                        reduceMotion: reduceMotion))
-                    .accessibilityHidden(s.matched.contains(w.term))
             }
         }
         .frame(maxWidth: .infinity)
@@ -160,6 +234,15 @@ struct MatchView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: height)
+            .overlay(alignment: .topTrailing) {
+                // 完成标记独立于卡片内容：卡片整体淡出置灰，绿勾保持清晰。
+                if matched {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.ok)
+                        .padding(5)
+                }
+            }
         }
         .buttonStyle(.plain)
         .disabled(matched || s.locked)
@@ -192,24 +275,22 @@ struct MatchView: View {
             }
             Text(w.term)
                 .font(Typo.word)
-                .foregroundStyle(Palette.paperInk)
+                .foregroundStyle(matched ? Palette.paperInk.opacity(0.32) : Palette.paperInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(w.phoneticDisplay)
                 .font(Typo.phonetic)
-                .foregroundStyle(Palette.paperInk.opacity(0.55))
+                .foregroundStyle(Palette.paperInk.opacity(matched ? 0.18 : 0.55))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .fill(matched
-                      ? AnyShapeStyle(Palette.ink500.opacity(0.45))
-                      : AnyShapeStyle(LinearGradient(colors: [Palette.paper, Palette.paper2],
-                                                     startPoint: .top, endPoint: .bottom)))
+                .fill(LinearGradient(colors: [Palette.paper, Palette.paper2],
+                                     startPoint: .top, endPoint: .bottom))
         )
         .overlay(
             RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
@@ -217,13 +298,7 @@ struct MatchView: View {
                               lineWidth: selected || good || bad ? 3 : 1)
         )
         .shadow(color: Palette.panelShadow, radius: 4, y: 1)
-        .overlay {
-            if matched {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title3).foregroundStyle(Palette.ok.opacity(0.75))
-            }
-        }
-        .opacity(matched ? 0.4 : 1)
+        // 配对完成的卡原地保留：卡片轮廓不动，只把文字置灰，行位置永远不变。
     }
 
     private func chineseFace(_ w: Word, matched: Bool, selected: Bool,
@@ -239,7 +314,7 @@ struct MatchView: View {
             .lineLimit(3)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).fill(tint)
@@ -248,13 +323,7 @@ struct MatchView: View {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                     .strokeBorder(ring, lineWidth: selected || good || bad ? 3 : 1)
             )
-            .overlay {
-                if matched {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3).foregroundStyle(Palette.ok.opacity(0.7))
-                }
-            }
-            .opacity(matched ? 0.35 : 1)
+            // 与英文卡一致：卡片轮廓保留，只把释义文字置灰。
     }
 
     // MARK: 底部
@@ -308,7 +377,7 @@ struct MatchView: View {
     private var roundFlashOverlay: some View {
         if model.roundFlash {
             ZStack {
-                // 棋盘在本局完成时已折叠清空，用半透明深色底承接，避免露出空白网格。
+                // 本局结束时卡片全部保留在原位，用半透明深色底压暗棋盘再叠完成提示。
                 Palette.ink900.opacity(0.55).ignoresSafeArea()
                 Palette.ok.opacity(0.1).ignoresSafeArea()
                 VStack(spacing: 6) {
@@ -322,24 +391,6 @@ struct MatchView: View {
             .transition(.opacity)
             .allowsHitTesting(false)
         }
-    }
-}
-
-/// 配对成功后的「折叠让位」（设计文档 §3.4 / §4.2）：
-/// 卡片缩退淡出，同时布局高度坍缩为 0，下方卡片平滑上移补位——
-/// 而不是只淡化到 0.4 透明度后继续占位、让视线反复跳过废卡。
-struct CollapseModifier: ViewModifier {
-    let collapsed: Bool
-    let reduceMotion: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(collapsed ? 0 : 1)
-            .scaleEffect(collapsed && !reduceMotion ? 0.7 : 1)
-            // nil = 展开时不约束高度，保持原有卡片高度；坍缩时布局占位归零。
-            .frame(height: collapsed ? 0 : nil)
-            .clipped()
-            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: collapsed)
     }
 }
 

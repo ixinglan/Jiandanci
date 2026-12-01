@@ -130,9 +130,6 @@ public enum Metrics {
     public static let cardRadius: CGFloat = 16
     public static let panelRadius: CGFloat = 20
     public static let chipRadius: CGFloat = 12
-    /// 卡片高度自适应区间，与原型 64–96px 对齐
-    public static let cardMinHeight: CGFloat = 64
-    public static let cardMaxHeight: CGFloat = 96
 }
 
 /// 深色玻璃面板：中文卡与内容容器的统一底。
